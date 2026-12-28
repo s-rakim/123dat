@@ -1,0 +1,67 @@
+{
+  "proseExtensions": ["", ".md", ".markdown", ".mdx", ".txt", ".rst", ".adoc", ".org", ".tex", ".html", ".htm"],
+  "inline": [
+    {
+      "name": "chatgpt-citation",
+      "pattern": "\uE200entity\uE202\\[\"[^\"\\n]*\",\"([^\"\\n]*)\"[^\uE200\uE201\\n]*\uE201",
+      "keep": 1
+    },
+    { "name": "chatgpt-citation", "pattern": "[ \\t]*\uE200[^\uE200\uE201\\n]*\uE201" },
+    { "name": "chatgpt-citation", "pattern": "\uE203([^\uE203\uE204\\n]*)\uE204", "keep": 1 },
+    {
+      "name": "chatgpt-citation",
+      "pattern": "[ \\t]*(?:cite|filecite|navlist)?(?:turn[0-9]+(?:search|news|view|file|image|academic|finance|forecast|product|reddit|sports|video|fetch|open|click|maps|business)[0-9]+)+(?:L[0-9]+(?:-L[0-9]+)?)?"
+    },
+    { "name": "chatgpt-citation", "pattern": "[ \\t]*:contentReference\\[oaicite:[0-9]+\\](?:\\{index=[0-9]+\\})?" },
+    { "name": "chatgpt-citation", "pattern": "[ \\t]*\\[oaicite:[0-9]+\\](?:\\{index=[0-9]+\\})?" },
+    {
+      "name": "chatgpt-citation",
+      "pattern": "[ \\t]*(?:\\(\\[oai_citation:[0-9]+‡[^\\]\\n]*\\]\\([^)\\n]*\\)\\)|\\[oai_citation:[0-9]+‡[^\\]\\n]*\\]\\([^)\\n]*\\))"
+    },
+    { "name": "chatgpt-citation", "pattern": "[ \\t]*【[0-9]+(?::[0-9]+)?†[^】\\n]*】" },
+    { "name": "gemini-citation", "pattern": "\\[cite_(?:start|end)\\]" },
+    { "name": "gemini-citation", "pattern": "[ \\t]*\\[cite: ?[0-9]+(?:, ?[0-9]+)*\\]" },
+    { "name": "grok-citation", "pattern": "[ \\t]*<grok:render[^>\\n]*>(?:<argument[^>\\n]*>[^<\\n]*</argument>)*</grok:render>" },
+    { "name": "perplexity-citation", "pattern": "[ \\t]*\\[attached_(?:file|image):[0-9]+\\]" },
+    { "name": "claude-tag", "pattern": "<cite index=\"[0-9][0-9,:-]*\">([^<\\n]*)</cite>", "keep": 1 },
+    { "name": "claude-tag", "pattern": "</?(?:antml:cite|antArtifact)(?:[ \\t][^>\\n]*)?>" },
+    {
+      "name": "tracking-link",
+      "pattern": "(\\?)utm_source=(?:chatgpt\\.com|chat\\.openai\\.com|openai|claude\\.ai|perplexity(?:\\.ai)?|copilot\\.com|gemini(?:\\.google\\.com)?|grok\\.com)(?:&amp;|&)",
+      "keep": 1
+    },
+    {
+      "name": "tracking-link",
+      "pattern": "(?:\\?|&amp;|&)utm_source=(?:chatgpt\\.com|chat\\.openai\\.com|openai|claude\\.ai|perplexity(?:\\.ai)?|copilot\\.com|gemini(?:\\.google\\.com)?|grok\\.com)([^A-Za-z0-9_~%-]|$)",
+      "keep": 1
+    }
+  ],
+  "lines": [
+    {
+      "name": "ai-credit-line",
+      "pattern": "^[ \\t]*co-authored-by:[^<\\n]*<(?:noreply@anthropic\\.com|noreply@openai\\.com|cursoragent@cursor\\.com|(?:noreply|aider)@aider\\.chat|(?:[0-9]+\\+)?copilot@users\\.noreply\\.github\\.com|(?:[0-9]+\\+)?(?:copilot|copilot-swe-agent|claude|cursor|devin-ai-integration|google-labs-jules|gemini-code-assist|chatgpt-codex-connector)\\[bot\\]@users\\.noreply\\.github\\.com)>[ \\t]*$",
+      "ignoreCase": true
+    },
+    {
+      "name": "ai-credit-line",
+      "pattern": "^[ \\t]*[_*]*(?:🤖[ \\t]*)?[_*]*generated (?:with|by) (?:\\[(?:claude code|claude|codex|openai codex|chatgpt|cursor|github copilot|copilot|gemini cli|gemini)\\]\\([^)\\n]*\\)|(?:claude code|claude|codex|openai codex|chatgpt|cursor|github copilot|copilot|gemini cli|gemini))[_*.]*[ \\t]*$",
+      "ignoreCase": true
+    },
+    { "name": "ai-credit-line", "pattern": "^[ \\t]*claude-session:[ \\t]*https://claude\\.ai/[^ \\t\\n]*[ \\t]*$", "ignoreCase": true },
+    { "name": "ai-credit-line", "pattern": "^[ \\t]*<?https://claude\\.ai/code/session_[A-Za-z0-9]+>?[ \\t]*$" }
+  ],
+  "style": [
+    {
+      "name": "stock word",
+      "pattern": "(?:^|[^A-Za-z])(delv(?:e|es|ed|ing)|tapestry|pivotal|seamless(?:ly)?|testament to|underscor(?:es|ed|ing)|multifaceted|meticulous(?:ly)?|game-changer|ever-evolving|fast-paced world)(?:[^A-Za-z]|$)",
+      "ignoreCase": true
+    },
+    { "name": "not X, it's Y", "pattern": "(it(?:'|’)s not (?:just |only |about )?[^.,;—\\n]{1,60}[.,;—] ?it(?:'|’)s)", "ignoreCase": true },
+    {
+      "name": "chat filler",
+      "pattern": "(great question|i hope this helps|as an ai language model|it(?:'|’)s (?:important|worth) (?:to note|noting) that|in conclusion,|let me know if you(?:'|’)d like)",
+      "ignoreCase": true
+    },
+    { "name": "em dash", "pattern": "(—)" }
+  ]
+}

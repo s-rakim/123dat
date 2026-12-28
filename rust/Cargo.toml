@@ -1,0 +1,16 @@
+[package]
+name = "unmark"
+version = "0.1.0"
+edition = "2024"
+description = "Remove leftover AI marks and metadata from your own text and images"
+publish = false
+
+[dependencies]
+crc32fast = "1"
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+lto = true
+strip = true

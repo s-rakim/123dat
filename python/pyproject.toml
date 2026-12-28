@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "unmark"
+version = "0.1.0"
+description = "Remove leftover AI marks and metadata from your own text and images"
+requires-python = ">=3.10"
+
+[project.scripts]
+unmark = "unmark.cli:main"
+
+[tool.setuptools.package-data]
+unmark = ["rules.json"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]

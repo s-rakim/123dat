@@ -1,0 +1,107 @@
+# unmark
+
+Cleans AI leftovers out of your own text and images: invisible characters, broken citation codes, tracking links, credit lines and file metadata. The same tool in Python, TypeScript and Rust, with the same commands and the same results.
+
+## Use it
+
+```bash
+unmark notes/            # report what is there, change nothing
+unmark -w notes/         # clean the files in place
+unmark < in.md > out.md  # filter
+unmark --style essay.md  # list phrases that read as machine-written
+```
+
+By default it only reports, and it exits with 1 when it finds something, so it works as a CI check. `-w` overwrites files, so commit or back up first. In folders it skips hidden files, symlinks and build output such as `node_modules`.
+
+## Install
+
+Pick one.
+
+```bash
+pip install ./python
+```
+
+```bash
+cd typescript && npm install && npm link
+```
+
+```bash
+cargo install --path rust
+```
+
+The TypeScript version needs Node 22.18 or newer, the Python version 3.10 or newer.
+
+## What it removes
+
+| Report name | What it is |
+| --- | --- |
+| `invisible` | Zero-width characters, soft hyphens, text direction marks, data hidden in tag characters or variation selectors |
+| `odd-space` | Narrow, thin and non-breaking spaces, replaced with a normal space |
+| `chatgpt-citation` | `:contentReference[oaicite:0]`, `turn0search0`, `【4†source】`, `oai_citation` links |
+| `gemini-citation`, `grok-citation`, `perplexity-citation`, `claude-tag` | `[cite: 1]`, `<grok:render>`, `[attached_file:1]`, `<antArtifact>` and similar |
+| `tracking-link` | `utm_source=chatgpt.com` and the same for other chatbots. The rest of the link stays |
+| `ai-credit-line` | "Generated with ..." lines and `Co-Authored-By` lines that use an AI tool's address. Human co-authors stay |
+| `exif`, `xmp`, `iptc`, `c2pa`, `comment`, `text-chunk`, `timestamp`, `app-data`, `trailing-data`, `svg-metadata` | Metadata in PNG, JPEG, WebP and SVG |
+
+It leaves alone what only looks suspicious: joiners inside emoji, Persian and Hindi words, line breaks in Thai, direction marks in Arabic and Hebrew, French spacing, and anything inside Markdown code.
+
+In source code only the invisible characters and odd spaces are cleaned, because code may mention the other marks on purpose. `--prose` applies every rule to every text file.
+
+### Images
+
+Pixels are never touched or re-compressed. All metadata goes, including camera details, location and any copyright notice you added yourself. Two things stay: the colour profile, and the rotation flag that keeps phone photos upright. HDR gain maps in JPEGs are removed, so those photos display as standard range.
+
+## What it does not remove
+
+- **Watermarks in the word choice**, such as the ones OpenAI and Anthropic put in generated text. There is no character to delete; the pattern is the wording itself.
+- **Watermarks in the pixels or sound**, such as SynthID.
+- **Style.** `--style` points at phrases, and rewriting them is up to you.
+
+Those first two exist so that people can tell what was generated, and this tool does not try to defeat them. A clean report means no leftovers were found. It does not mean a file will pass as human-made, and it does not change any duty you have to disclose AI use.
+
+PDF, Word, audio and video files are skipped.
+
+## Git
+
+To clean every commit message as you write it, save this as `.git/hooks/commit-msg` and make it executable:
+
+```sh
+#!/bin/sh
+exec unmark -w -- "$1"
+```
+
+To clean messages that are already committed on the current branch:
+
+```bash
+git filter-branch --msg-filter unmark HEAD
+```
+
+This rewrites history: every commit gets a new ID, and a pushed branch needs a force push. Do it only on branches nobody else is using.
+
+## Use it as a library
+
+```python
+from unmark import clean_text, clean_bytes
+text, counts = clean_text("Blue :contentReference[oaicite:0]{index=0}.")
+```
+
+```ts
+import { cleanText, cleanBytes } from "unmark";
+const { text, counts } = cleanText("Blue :contentReference[oaicite:0]{index=0}.");
+```
+
+```rust
+let (text, counts) = unmark::clean_text("Blue :contentReference[oaicite:0]{index=0}.", true);
+```
+
+## Add a rule
+
+Patterns live in `rules.json`. Add yours there, add an example to `testdata/cases.json`, and run:
+
+```bash
+python3 scripts/check.py
+```
+
+That copies the rules into the three packages, runs all the tests, and compares the three programs on 6,000 random files. It needs `pytest`, Node and Cargo.
+
+Patterns have to mean the same in three regex engines, so avoid `\b`, `\w`, `\d`, `\s`, `.`, lookaheads and lookbehinds. `keep` is the number of the group to leave in place of the match.

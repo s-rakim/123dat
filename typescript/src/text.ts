@@ -1,0 +1,276 @@
+/** Text cleaning: invisible characters, chatbot leftovers and AI credit lines. */
+
+import data from "./rules.json" with { type: "json" };
+
+export type Counts = Record<string, number>;
+
+export interface StyleHit {
+  line: number;
+  name: string;
+  text: string;
+}
+
+interface RuleData {
+  name: string;
+  pattern: string;
+  keep?: number;
+  ignoreCase?: boolean;
+}
+
+interface Rule {
+  name: string;
+  regex: RegExp;
+  keep: number;
+}
+
+const compile = (rules: RuleData[], flags: string): Rule[] =>
+  rules.map((r) => ({
+    name: r.name,
+    regex: new RegExp(r.pattern, flags + (r.ignoreCase ? "i" : "")),
+    keep: r.keep ?? 0,
+  }));
+
+const INLINE = compile(data.inline, "gu");
+const LINES = compile(data.lines, "u");
+const STYLE = compile(data.style, "gu");
+
+export const PROSE_EXTENSIONS: ReadonlySet<string> = new Set(data.proseExtensions);
+
+const FLAG = 0x1f3f4;
+const ZWSP = 0x200b;
+const ZWNJ = 0x200c;
+const ZWJ = 0x200d;
+const BOM = 0xfeff;
+
+type Range = readonly [number, number];
+const within = (c: number, ...ranges: Range[]) => ranges.some(([lo, hi]) => c >= lo && c <= hi);
+
+const EMOJI_SINGLES = new Set([0xa9, 0xae, 0x203c, 0x2049, 0x2122, 0x2139, 0x3030, 0x303d, 0x3297, 0x3299]);
+const HIDDEN_SINGLES = new Set([0x00ad, 0x180e, 0x3164, 0xffa0, BOM, 0x17b4, 0x17b5]);
+
+const isEmoji = (c: number) => within(c, [0x1f000, 0x1faff], [0x2190, 0x2bff]) || EMOJI_SINGLES.has(c);
+const isDigit = (c: number) => c >= 0x30 && c <= 0x39;
+const isCjk = (c: number) => within(c, [0x3400, 0x9fff], [0xf900, 0xfaff], [0x20000, 0x323af]);
+const isRtl = (c: number) =>
+  within(c, [0x0590, 0x08ff], [0xfb1d, 0xfdff], [0xfe70, 0xfefc], [0x10800, 0x10fff], [0x1e800, 0x1efff]);
+
+/** Scripts where a zero-width (non-)joiner changes how a word is written. */
+const usesJoiners = (c: number) => within(c, [0x0600, 0x109f], [0x1780, 0x18af], [0xfb50, 0xfdff], [0xfe70, 0xfefc]);
+
+/** Thai, Lao, Myanmar and Khmer mark line breaks with a zero-width space. */
+const breaksWithoutSpaces = (c: number) => within(c, [0x0e00, 0x0eff], [0x1000, 0x109f], [0x1780, 0x17ff]);
+
+const takesVariants = (c: number) =>
+  isCjk(c) ||
+  within(c, [0x1000, 0x109f], [0x2200, 0x22ff], [0x2a00, 0x2aff], [0x3000, 0x303f], [0xa840, 0xa87f], [0xff01, 0xff60]);
+
+/** True when c is an invisible character with no job to do where it stands. */
+function isHidden(c: number, out: number[], following: number, rtl: boolean): boolean {
+  const prev = out.at(-1) ?? 0;
+  if (c === ZWJ) {
+    const base = prev === 0xfe0f ? (out.at(-2) ?? prev) : prev;
+    return !(usesJoiners(prev) || (isEmoji(base) && isEmoji(following)));
+  }
+  if (c === ZWNJ) return !usesJoiners(prev);
+  if (c === ZWSP) return !breaksWithoutSpaces(prev);
+  if (c === 0xfe0e || c === 0xfe0f) return !(isEmoji(prev) || isDigit(prev) || prev === 0x23 || prev === 0x2a);
+  if (c >= 0xfe00 && c <= 0xfe02) return !takesVariants(prev);
+  if (c >= 0xe0100 && c <= 0xe01ef) return !isCjk(prev);
+  if (c === 0x061c || c === 0x200e || c === 0x200f || within(c, [0x202a, 0x202e], [0x2066, 0x2069])) return !rtl;
+  if (c === 0x034f) return !(prev >= 0x0590 && prev <= 0x05ff);
+  return (
+    HIDDEN_SINGLES.has(c) ||
+    within(c, [0x2060, 0x2065], [0x206a, 0x206f], [0xfe03, 0xfe0d], [0xfff9, 0xfffb], [0xe0000, 0xe007f])
+  );
+}
+
+function isOddSpace(c: number, out: number[], following: number): boolean {
+  if (c === 0x00a0 || c === 0x202f || c === 0x2009) {
+    const prev = out.at(-1) ?? 0;
+    // Thousands separators and French punctuation use these on purpose.
+    const proper =
+      (isDigit(prev) && isDigit(following)) || prev === 0xab || [0x3b, 0x3a, 0x21, 0x3f, 0xbb].includes(following);
+    return !proper;
+  }
+  return c === 0x205f || (c >= 0x2000 && c <= 0x200a);
+}
+
+/** End of a regional flag emoji (black flag + tag letters), or 0 if this is not one. */
+function flagEnd(cps: number[], start: number): number {
+  let i = start + 1;
+  while (i < cps.length && within(cps[i]!, [0xe0030, 0xe0039], [0xe0061, 0xe007a])) i++;
+  const letters = i - start - 1;
+  return letters >= 3 && letters <= 6 && cps[i] === 0xe007f ? i + 1 : 0;
+}
+
+const count = (counts: Counts, name: string, n = 1) => {
+  counts[name] = (counts[name] ?? 0) + n;
+};
+
+function cleanCharacters(text: string, counts: Counts): string {
+  const cps = Array.from(text, (ch) => ch.codePointAt(0)!);
+  const rtl = cps.some(isRtl);
+  const out: number[] = [];
+  for (let i = 0; i < cps.length; i++) {
+    const c = cps[i]!;
+    const following = cps[i + 1] ?? 0;
+    const end = c === FLAG ? flagEnd(cps, i) : 0;
+    if (end) {
+      out.push(...cps.slice(i, end));
+      i = end - 1;
+    } else if (c === BOM && i === 0) {
+      out.push(c);
+    } else if (isHidden(c, out, following, rtl)) {
+      count(counts, "invisible");
+    } else if (isOddSpace(c, out, following)) {
+      count(counts, "odd-space");
+      out.push(0x20);
+    } else {
+      out.push(c);
+    }
+  }
+  return out.map((c) => String.fromCodePoint(c)).join("");
+}
+
+function backticks(s: string, i: number): number {
+  let n = 0;
+  while (s[i + n] === "`") n++;
+  return n;
+}
+
+const isBlank = (line: string) => /^[ \t\r]*$/.test(line);
+const dropCr = (line: string) => (line.endsWith("\r") ? line.slice(0, -1) : line);
+
+/** Tracks ``` fences line by line; returns true for every line that belongs to one. */
+function fenceTracker(): (body: string) => boolean {
+  let open = 0;
+  return (body) => {
+    const s = body.replace(/^[ \t>]+/, "");
+    const ticks = backticks(s, 0);
+    const rest = s.slice(ticks);
+    if (open) {
+      if (ticks >= open && isBlank(rest)) open = 0;
+      return true;
+    }
+    if (ticks >= 3 && !rest.includes("`")) {
+      open = ticks;
+      return true;
+    }
+    return false;
+  };
+}
+
+/** Split a line around `inline code`. Odd entries are code, even entries are text. */
+function splitCode(line: string): string[] {
+  const pieces: string[] = [];
+  let start = 0;
+  let i = 0;
+  while (i < line.length) {
+    const n = backticks(line, i);
+    if (!n) {
+      i++;
+      continue;
+    }
+    let j = i + n;
+    while (j < line.length) {
+      const m = backticks(line, j);
+      if (m === n) break;
+      j += m || 1;
+    }
+    if (j >= line.length) {
+      i += n;
+      continue;
+    }
+    pieces.push(line.slice(start, i), line.slice(i, j + n));
+    start = i = j + n;
+  }
+  pieces.push(line.slice(start));
+  return pieces;
+}
+
+function trimBlank(lines: string[]): void {
+  while (lines.length && isBlank(lines.at(-1)!)) lines.pop();
+}
+
+function applyInline(piece: string, counts: Counts): string {
+  for (const { name, regex, keep } of INLINE) {
+    piece = piece.replace(regex, (...m) => {
+      count(counts, name);
+      return keep ? ((m[keep] as string | undefined) ?? "") : "";
+    });
+  }
+  return piece;
+}
+
+function cleanProse(text: string, counts: Counts): string {
+  const out: string[] = [];
+  const inFence = fenceTracker();
+  let skipBlank = false;
+  let tailDropped = false;
+  for (const line of text.split("\n")) {
+    const body = dropCr(line);
+    if (inFence(body)) {
+      skipBlank = tailDropped = false;
+      out.push(line);
+      continue;
+    }
+    const credit = LINES.find((r) => r.regex.test(body));
+    if (credit) {
+      count(counts, credit.name);
+      tailDropped = true;
+      skipBlank = !out.length || isBlank(out.at(-1)!);
+      continue;
+    }
+    if (isBlank(body)) {
+      if (skipBlank) continue;
+    } else {
+      skipBlank = tailDropped = false;
+    }
+    out.push(splitCode(line).map((piece, i) => (i % 2 ? piece : applyInline(piece, counts))).join(""));
+  }
+
+  if (tailDropped) {
+    trimBlank(out);
+    // A footer's divider goes with it; a "---" heading underline stays.
+    if (out.length && dropCr(out.at(-1)!) === "---" && (out.length === 1 || isBlank(out.at(-2)!))) {
+      out.pop();
+      trimBlank(out);
+    }
+    if (out.length && text.endsWith("\n")) out.push("");
+  }
+  return out.join("\n");
+}
+
+/**
+ * Return the cleaned text and how many of each mark were removed.
+ *
+ * With prose = false only invisible characters and odd spaces are touched,
+ * which is what you want for source code.
+ */
+export function cleanText(text: string, prose = true): { text: string; counts: Counts } {
+  const counts: Counts = {};
+  const total = () => Object.values(counts).reduce((a, b) => a + b, 0);
+  // Removing one mark can expose another, so repeat until a pass finds nothing.
+  for (let found = -1; total() !== found; ) {
+    found = total();
+    text = cleanCharacters(text, counts);
+    if (prose) text = cleanProse(text, counts);
+  }
+  return { text, counts };
+}
+
+/** List phrases that read as machine-written. Nothing is changed. */
+export function findStyle(text: string): StyleHit[] {
+  const hits: StyleHit[] = [];
+  const inFence = fenceTracker();
+  text.split("\n").forEach((line, index) => {
+    if (inFence(dropCr(line))) return;
+    splitCode(line).forEach((piece, i) => {
+      if (i % 2) return;
+      for (const { name, regex } of STYLE) {
+        for (const m of piece.matchAll(regex)) hits.push({ line: index + 1, name, text: m[1]! });
+      }
+    });
+  });
+  return hits;
+}

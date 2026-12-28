@@ -1,0 +1,46 @@
+{
+  "marks.in.png": {
+    "text-chunk": 1,
+    "xmp": 1,
+    "c2pa": 1,
+    "timestamp": 1,
+    "exif": 1,
+    "trailing-data": 1
+  },
+  "rotated.in.png": {
+    "exif": 1
+  },
+  "marks.in.jpg": {
+    "exif": 1,
+    "xmp": 1,
+    "app-data": 1,
+    "c2pa": 1,
+    "iptc": 1,
+    "comment": 1,
+    "trailing-data": 1
+  },
+  "progressive.in.jpg": {
+    "exif": 1,
+    "xmp": 1,
+    "app-data": 1,
+    "c2pa": 1,
+    "iptc": 1,
+    "comment": 1,
+    "trailing-data": 1
+  },
+  "rotated.in.jpg": {
+    "exif": 1
+  },
+  "marks.in.webp": {
+    "exif": 1,
+    "xmp": 1,
+    "c2pa": 1,
+    "trailing-data": 1
+  },
+  "rotated.in.webp": {
+    "exif": 1
+  },
+  "marks.in.svg": {
+    "svg-metadata": 2
+  }
+}
