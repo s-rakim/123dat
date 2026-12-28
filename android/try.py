@@ -1,0 +1,96 @@
+"""Installs the app on a running emulator, uses it by tapping, and takes screenshots.
+
+python3 android/try.py android/build/unmark.apk SCREENSHOT_FOLDER
+"""
+
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+apk, shots = sys.argv[1], Path(sys.argv[2])
+shots.mkdir(parents=True, exist_ok=True)
+PHOTO = ROOT / "testdata/demo/photo.jpg"
+SAVED = "/sdcard/Pictures/unmark/photo-clean.jpg"
+
+
+def adb(*args: str) -> bytes:
+    return subprocess.run(["adb", *args], check=True, stdout=subprocess.PIPE, timeout=90).stdout
+
+
+def screenshot(name: str) -> None:
+    time.sleep(1)
+    (shots / f"{name}.png").write_bytes(adb("exec-out", "screencap", "-p"))
+
+
+def on_screen() -> list[tuple[str, tuple[int, int]]]:
+    """Every visible text with the middle of its box."""
+    xml = adb("exec-out", "uiautomator", "dump", "/dev/tty").decode("utf-8", "replace")
+    if "</hierarchy>" not in xml:
+        return []
+    items = []
+    for node in ET.fromstring(xml[xml.index("<?xml") : xml.index("</hierarchy>") + 12]).iter("node"):
+        left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds", "0 0 0 0")))
+        for text in (node.get("text"), node.get("content-desc")):
+            if text and right > left and bottom > top:
+                items.append((text, ((left + right) // 2, (top + bottom) // 2)))
+    return items
+
+
+def find(text: str, scroll: bool = False, seconds: int = 60) -> tuple[int, int]:
+    """Wait for a text, scrolling down for it if asked. The start of a longer text counts too."""
+    deadline = time.time() + seconds
+    seen: list = []
+    while time.time() < deadline:
+        seen = on_screen()
+        for match in (lambda t: t == text, lambda t: t.startswith(text)):
+            for label, middle in seen:
+                if match(label):
+                    return middle
+        if scroll:
+            adb("shell", "input", "swipe", "40", "1500", "40", "900", "300")
+        time.sleep(1)
+    screenshot("failed")
+    raise SystemExit(f"never saw {text!r}. On screen: {[label for label, _ in seen]}")
+
+
+def tap(text: str, **options) -> None:
+    x, y = find(text, **options)
+    adb("shell", "input", "tap", str(x), str(y))
+
+
+adb("install", "-r", apk)
+adb("push", str(PHOTO), "/sdcard/Download/photo.jpg")
+adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary")
+adb("shell", "am", "start", "-W", "-n", "io.github.srakim.unmark/.MainActivity")
+
+find("Try an example", seconds=120)
+screenshot("app-1-start")
+tap("Try an example")
+find("Invisible characters", scroll=True)
+print("apk: example text cleaned and listed")
+screenshot("app-2-detected")
+tap("Copy clean text", scroll=True)
+find("Copied", seconds=15)
+print("apk: clean text copied")
+screenshot("app-3-output")
+
+adb("shell", "am", "force-stop", "io.github.srakim.unmark")
+adb("shell", "am", "start", "-W", "-n", "io.github.srakim.unmark/.MainActivity")
+tap("Images")
+tap("Choose images")
+time.sleep(3)
+tap("photo.jpg")
+find("EXIF", scroll=True)
+screenshot("app-4-photo")
+tap("Save photo.jpg", scroll=True)
+time.sleep(1)
+screenshot("app-5-saved")
+
+expected = subprocess.run(["node", str(ROOT / "typescript/dist/cli.js")], input=PHOTO.read_bytes(), stdout=subprocess.PIPE, check=True).stdout
+assert adb("exec-out", "cat", SAVED) == expected, "the saved photo is not the clean photo"
+print("apk: clean photo saved to Pictures/unmark, byte for byte as expected")
+print("apk: all checks pass")

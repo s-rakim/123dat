@@ -56,8 +56,12 @@ const check = $<HTMLButtonElement>("check");
 const keyForm = $<HTMLFormElement>("key-form");
 const key = $<HTMLInputElement>("key");
 
+/** Set by the Android app, where a web page cannot save files by itself. */
+declare const unmarkApp: { save(name: string, type: string, base64: string): void } | undefined;
+
 interface Picture {
   name: string;
+  type: string;
   before: string;
   after: string;
   sizes: [number, number];
@@ -296,8 +300,15 @@ function size(bytes: number) {
   return new Intl.NumberFormat("en", { style: "unit", unit, maximumSignificantDigits: 3 }).format(value);
 }
 
-function save({ name, after }: Picture) {
-  el("a", { href: after, download: name.replace(/(\.[^.]+)?$/, "-clean$1") }).click();
+async function save({ name, type, after }: Picture) {
+  const newName = name.replace(/(\.[^.]+)?$/, "-clean$1");
+  if (typeof unmarkApp === "undefined") {
+    el("a", { href: after, download: newName }).click();
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => unmarkApp.save(newName, type, String(reader.result).split(",")[1]!);
+  reader.readAsDataURL(await (await fetch(after)).blob());
 }
 
 function figure(picture: Picture, src: string, bytes: number, ...actions: Node[]) {
@@ -315,7 +326,7 @@ function updateImages() {
   $("cleaned").replaceChildren(
     ...pictures.map((p) => {
       const button = el("button", { type: "button", ariaLabel: `Save ${p.name}` }, "Save");
-      button.onclick = () => save(p);
+      button.onclick = () => void save(p);
       return figure(p, p.after, p.sizes[1], button);
     }),
   );
@@ -344,7 +355,7 @@ function addPicture(name: string, data: Uint8Array) {
     const cleaned = cleanBytes(data, name)!;
     const type = mime(name, data);
     const url = (bytes: Uint8Array) => URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type }));
-    pictures.push({ name, before: url(data), after: url(cleaned.data), sizes: [data.length, cleaned.data.length], counts: cleaned.counts });
+    pictures.push({ name, type, before: url(data), after: url(cleaned.data), sizes: [data.length, cleaned.data.length], counts: cleaned.counts });
   } catch (error) {
     if (!(error instanceof MalformedImage)) throw error;
     problems.push(`${name} is damaged, so it was skipped. Try exporting it again.`);
@@ -402,7 +413,8 @@ $("example").onclick = () => {
   source.value = EXAMPLE;
   code.checked = false;
   updateText();
-  source.focus();
+  // On a phone this would open the keyboard over the results.
+  if (matchMedia("(pointer: fine)").matches) source.focus();
 };
 $("clear").onclick = () => {
   if (isImages()) {
@@ -421,9 +433,9 @@ copy.onclick = async () => {
     await navigator.clipboard.writeText(result.value);
     copy.textContent = "Copied";
   } catch {
-    // Browsers can refuse clipboard access; leave the text selected instead.
+    // Some browsers and app windows refuse the modern way but allow the old one.
     result.select();
-    copy.textContent = "Selected, press Ctrl+C";
+    copy.textContent = document.execCommand("copy") ? "Copied" : "Selected, press Ctrl+C";
   }
   setTimeout(() => (copy.textContent = "Copy clean text"), 2000);
 };
@@ -432,7 +444,7 @@ keyForm.onsubmit = (event) => {
   event.preventDefault();
   void runCheck();
 };
-saveAll.onclick = () => pictures.forEach(save);
+saveAll.onclick = () => pictures.forEach((picture) => void save(picture));
 $("open").onclick = $("drop").onclick = () => file.click();
 file.onchange = () => {
   void openFiles([...file.files!]);

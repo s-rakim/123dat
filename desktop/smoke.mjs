@@ -20,20 +20,21 @@ const photograph = (name) =>
     $picture.Save('${join(shots, name)}.png')`);
 
 async function until(what, probe, seconds = 30) {
+  let last;
   for (let left = seconds * 5; left > 0; left--) {
-    const value = await Promise.resolve().then(probe).catch(() => null);
+    const value = await Promise.resolve().then(probe).catch((error) => void (last = error));
     if (value) return value;
     await sleep(200);
   }
-  throw new Error(`gave up waiting for ${what}`);
+  throw new Error(`gave up waiting for ${what}`, { cause: last });
 }
 
 const app = spawn(exe, { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=9333" } });
 let closed = false;
-app.on("exit", () => (closed = true));
+app.on("exit", (code) => (closed = `exit code ${code}`));
 try {
   const target = await until("the app's window", async () => {
-    assert.ok(!closed, "the app closed by itself");
+    assert.ok(!closed, `the app closed by itself, ${closed}`);
     const targets = await (await fetch("http://127.0.0.1:9333/json")).json();
     return targets.find((t) => t.type === "page" && t.url.includes("unmark"));
   });
@@ -89,6 +90,10 @@ try {
 
   assert.ok(!closed);
   console.log("app: all checks pass");
+} catch (error) {
+  photograph("app-failed");
+  console.log(powershell(`Get-CimInstance Win32_Process | Where-Object Name -match 'unmark|webview' | Select-Object -First 4 | Format-List Name, CommandLine`));
+  throw error;
 } finally {
   app.kill();
 }

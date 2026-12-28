@@ -5,3 +5,4 @@ node_modules/
 typescript/dist/
 rust/target/
 desktop/target/
+android/build/
