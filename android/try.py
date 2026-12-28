@@ -62,7 +62,17 @@ def tap(text: str, **options) -> None:
     adb("shell", "input", "tap", str(x), str(y))
 
 
+def wait_for_storage(seconds: int = 120) -> None:
+    """A phone reports that it has started a little before its storage can be written to."""
+    deadline = time.time() + seconds
+    while subprocess.run(["adb", "shell", "touch /sdcard/Download/.ready && rm /sdcard/Download/.ready"], capture_output=True).returncode:
+        if time.time() > deadline:
+            raise SystemExit("the phone's storage never became ready")
+        time.sleep(2)
+
+
 adb("install", "-r", apk)
+wait_for_storage()
 adb("push", str(PHOTO), "/sdcard/Download/photo.jpg")
 adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary")
 adb("shell", "am", "start", "-W", "-n", "io.github.srakim.unmark/.MainActivity")
