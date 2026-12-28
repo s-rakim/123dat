@@ -53,12 +53,13 @@ button { font: inherit; font-weight: 600; min-height: 2.5rem; padding: 0.25rem 0
 
 /* The textarea sits on a copy of its own text; the copy carries the highlights. */
 .editor { position: relative; flex: 1; min-height: 0; }
-textarea, .backdrop { margin: 0; padding: 0.5rem 1rem 1rem; border: 0; font: 0.9375rem/1.7 var(--text); font-kerning: none; font-variant-ligatures: none; tab-size: 4; white-space: pre-wrap; overflow-wrap: break-word; overflow-y: auto; scrollbar-gutter: stable; scrollbar-width: thin; }
+textarea, .backdrop, .probe { margin: 0; padding: 0.5rem 1rem 1rem; border: 0; font: 0.9375rem/1.7 var(--text); font-kerning: none; font-variant-ligatures: none; tab-size: 4; white-space: pre-wrap; overflow-wrap: break-word; overflow-y: auto; scrollbar-gutter: stable; scrollbar-width: thin; }
 textarea { display: block; width: 100%; flex: 1; min-height: 0; resize: none; color: inherit; background: none; border-radius: var(--radius); }
 textarea:focus-visible { outline-offset: -2px; }
 textarea::placeholder { color: var(--ink-soft); opacity: 1; }
 .editor textarea { position: absolute; inset: 0; height: 100%; }
 .backdrop { position: absolute; inset: 0; color: transparent; pointer-events: none; }
+.probe { position: absolute; top: 0; visibility: hidden; overflow: hidden; scrollbar-gutter: auto; }
 mark { color: inherit; background: var(--pen-wash); border-radius: 2px; text-decoration: line-through; text-decoration-color: var(--pen); text-decoration-thickness: 1.5px; }
 /* Hidden characters have no width, so they show as a caret-thin red stroke. */
 mark.hidden { background: var(--pen); box-shadow: 0 0 0 1.25px var(--pen); }
@@ -94,6 +95,10 @@ section:not(.found) .empty { padding: 0.5rem 1rem; }
 #found > .why { margin-top: 0.75rem; }
 h3 { display: flex; justify-content: space-between; gap: 0.75rem; margin: 0; font-size: 0.9375rem; font-weight: 600; line-height: 1.4; }
 h3 span { font-variant-numeric: tabular-nums; }
+details > .group { margin-top: 1rem; }
+.second-look { padding-top: 1.25rem; border-top: 1px solid var(--edge); }
+.second-look span { color: var(--ink); }
+summary { min-height: 2.5rem; padding-block: 0.5rem; font-weight: 600; color: var(--pencil); cursor: pointer; }
 .why { color: var(--ink-soft); font-size: 0.8125rem; }
 .hits { margin: 0.25rem -0.5rem 0; }
 .hits button, .hits div { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; width: 100%; min-height: 2rem; padding: 0.25rem 0.5rem; text-align: start; font-weight: 400; color: var(--ink); }
@@ -115,7 +120,7 @@ h3 span { font-variant-numeric: tabular-nums; }
   body { height: auto; min-height: 100dvh; }
   main { grid-template-columns: minmax(0, 1fr); flex: none; }
   .editor, .only-text > textarea { min-height: 15rem; flex: none; }
-  textarea, .backdrop { font-size: 1rem; }
+  textarea, .backdrop, .probe { font-size: 1rem; }
   .pictures, .scroll { overflow: visible; }
   .found { padding-bottom: 0.5rem; }
   .limit { margin-top: 0; }

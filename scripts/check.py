@@ -4,6 +4,7 @@ Copies rules.json into the three packages, runs each test suite, then feeds the
 same random files to all three programs and compares what they print and write.
 """
 
+import json
 import os
 import random
 import shutil
@@ -33,6 +34,11 @@ FRAGMENTS = [
     "\nCo-Authored-By: Claude <noreply@anthropic.com>\n", "\nGenerated with [Claude Code](https://x.com)\n", "\nClaude-Session: https://claude.ai/code/x\n",
     "CO-AUTHORED-BY: x <NOREPLY@OPENAI.COM>", "\n---\n", "delve", "Pivotal", "it's not a, it's", "it’s not just b; it’s", "great question", "—",
 ]
+
+
+SIGNS = json.loads((ROOT / "testdata/signs.json").read_text(encoding="utf-8"))
+FRAGMENTS += [f" {sign}" for signs in SIGNS["flagged"].values() for sign in signs][::3]
+FRAGMENTS += [case["in"] for case in SIGNS["removed"]] + [":::", "\n:::\n", "imum", "s", "-"] * 3
 
 
 def make_corpus(folder: Path, rng: random.Random) -> None:
@@ -75,7 +81,7 @@ def compare(seed: int) -> bool:
             shutil.copytree(original, folders[name])
 
         def clean(name: str) -> tuple:
-            result = run([*TOOLS[name], "-w", "--style", "work"], folders[name].parent)
+            result = run([*TOOLS[name], "-w", "--style-all", "work"], folders[name].parent)
             files = {p.name: p.read_bytes() for p in folders[name].iterdir()}
             again = run([*TOOLS[name], "work"], folders[name].parent)
             return result.returncode, result.stdout.decode(), result.stderr.decode(), files, again.stdout.decode()

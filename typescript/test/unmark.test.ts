@@ -67,12 +67,16 @@ test("extension", () => {
 });
 
 test("style", () => {
-  const text = "We delve in.\n`delve`\n```\ndelve\n```\nIt's not a bug, it's a feature — really.\n";
-  assert.deepEqual(findStyle(text), [
-    { line: 1, name: "stock word", text: "delve" },
-    { line: 6, name: "not X, it's Y", text: "It's not a bug, it's" },
-    { line: 6, name: "em dash", text: "—" },
-  ]);
+  for (const { in: text, hits } of JSON.parse(read("style.json").toString())) {
+    assert.deepEqual(findStyle(text).map((h) => [h.line, h.name, h.text, h.weak]), hits);
+    for (const hit of findStyle(text)) assert.equal(text.slice(hit.start, hit.start + hit.text.length), hit.text);
+  }
+});
+
+test("every sign from the sources is flagged or removed", () => {
+  const { flagged, removed } = JSON.parse(read("signs.json").toString());
+  for (const signs of Object.values<string[]>(flagged)) assert.deepEqual(signs.filter((sign) => !findStyle(sign).length), []);
+  for (const c of removed) assert.equal(cleanText(c.in).text, c.out);
 });
 
 test("cli reports first and writes only when told", (t) => {

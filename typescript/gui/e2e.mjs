@@ -30,7 +30,7 @@ await page.getByRole("button", { name: "Try an example" }).click();
 assert.match(await output(), /^# Trail notes\n\nThe lower path floods after heavy rain\.\nAllow about 90 minutes/);
 assert.doesNotMatch(await output(), /oaicite|utm_source|cite|Generated|[\u200b\u2060\u202f]/);
 assert.equal(await page.locator("#total").innerText(), "10");
-for (const title of ["Invisible characters", "Odd spaces", "ChatGPT citations", "Gemini citations", "Tracking in links", "AI credit lines", "Stock phrases"]) {
+for (const title of ["Invisible characters", "Odd spaces", "ChatGPT citations", "Gemini citations", "Tracking in links", "AI credit lines", "Worth a second look", "AI vocabulary", "Not X but Y"]) {
   assert.ok((await found()).includes(title), title);
 }
 // The highlight layer must wrap exactly like the textarea above it.
@@ -44,6 +44,19 @@ assert.ok((await found()).split("\n").includes("?utm_source=chatgpt.com"));
 const selected = () => page.evaluate(() => { const s = document.getElementById("source"); return s.value.slice(s.selectionStart, s.selectionEnd); });
 await page.getByRole("button", { name: /turn0search0/ }).click();
 assert.equal((await selected()).trim(), "turn0search0");
+
+// A phrase far down a long text is selected and scrolled into view.
+await page.locator("#source").fill("Plain words here.\n".repeat(300) + "A pivotal moment.\n" + "More plain words.\n".repeat(300));
+await page.getByRole("button", { name: "a pivotal moment" }).click();
+const view = await page.evaluate(() => {
+  const area = document.getElementById("result");
+  const line = parseFloat(getComputedStyle(area).lineHeight);
+  const top = area.value.slice(0, area.selectionStart).split("\n").length * line - area.scrollTop;
+  return { picked: area.value.slice(area.selectionStart, area.selectionEnd), visible: top > 0 && top < area.clientHeight };
+});
+assert.deepEqual(view, { picked: "A pivotal moment", visible: true });
+await page.locator("#source").fill("");
+await page.getByRole("button", { name: "Try an example" }).click();
 
 // Source code mode only touches hidden characters.
 await page.getByLabel(/Source code/).check();

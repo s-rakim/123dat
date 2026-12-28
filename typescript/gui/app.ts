@@ -1,4 +1,4 @@
-import { cleanBytes, decodeText, extension, findStyle, inspectText, MalformedImage, type Counts, type Mark } from "../src/index.ts";
+import { cleanBytes, decodeText, extension, findStyle, inspectText, MalformedImage, STYLE_NOTES, type Counts, type Mark, type StyleHit } from "../src/index.ts";
 import { PROSE_EXTENSIONS } from "../src/text.ts";
 import { proofread, type Note } from "./gemini.ts";
 
@@ -6,6 +6,7 @@ const KINDS: Record<string, [title: string, why: string]> = {
   invisible: ["Invisible characters", "Take up no space, but travel with the text"],
   "odd-space": ["Odd spaces", "Swapped for a normal space"],
   "chatgpt-citation": ["ChatGPT citations", "Broken source markers"],
+  "chatgpt-block": ["ChatGPT answer box", "The wrapper around a pasted answer. The text inside stays"],
   "gemini-citation": ["Gemini citations", "Broken source markers"],
   "grok-citation": ["Grok citations", "Broken source markers"],
   "perplexity-citation": ["Perplexity citations", "Broken source markers"],
@@ -86,8 +87,12 @@ function showTotal(total: number | null) {
   output.toggleAttribute("data-clean", !total);
 }
 
-function group(name: string, total: number, ...rest: Node[]) {
+function markGroup(name: string, total: number, ...rest: Node[]) {
   const [title, why] = KINDS[name] ?? [name, ""];
+  return group(title, total, why, ...rest);
+}
+
+function group(title: string, total: number, why: string, ...rest: Node[]) {
   return el("div", { className: "group" }, el("h3", {}, title, el("span", {}, number.format(total))), el("p", { className: "why" }, why), ...rest);
 }
 
@@ -114,9 +119,7 @@ function drawHighlights(text: string, marks: Mark[]) {
     const from = Math.max(start, pos);
     nodes.push(text.slice(pos, from));
     const className = name === "invisible" ? "hidden" : name === "odd-space" ? "space" : "";
-    const node = el("mark", { className }, text.slice(from, end));
-    node.dataset.start = String(start);
-    nodes.push(node);
+    nodes.push(el("mark", { className }, text.slice(from, end)));
     pos = end;
   }
   // The extra newline gives a trailing blank line the height it has in the textarea.
@@ -124,44 +127,64 @@ function drawHighlights(text: string, marks: Mark[]) {
   backdrop.scrollTop = source.scrollTop;
 }
 
-function jumpTo(mark: Mark) {
-  const start = mark.ranges[0]![0];
-  const end = mark.ranges.at(-1)![1];
-  source.focus({ preventScroll: true });
-  source.setSelectionRange(start, end);
-  const node = [...backdrop.querySelectorAll<HTMLElement>("mark")].findLast((m) => Number(m.dataset.start) <= start);
-  if (node) source.scrollTop = node.offsetTop - source.clientHeight / 3;
-  if (matchMedia("(max-width: 60rem)").matches) source.scrollIntoView({ block: "center" });
+/** Select a passage and scroll to it. */
+function reveal(area: HTMLTextAreaElement, start: number, end: number) {
+  area.focus({ preventScroll: true });
+  area.setSelectionRange(start, end);
+  // Browsers do not scroll to a selection, so measure the height of the text before it.
+  const probe = el("div", { className: "probe" }, area.value.slice(0, start) + ".");
+  probe.style.width = `${area.clientWidth}px`;
+  document.body.append(probe);
+  area.scrollTop = probe.offsetHeight - area.clientHeight / 2;
+  probe.remove();
+  if (matchMedia("(max-width: 60rem)").matches) area.scrollIntoView({ block: "center" });
 }
 
-function hitList(marks: Mark[]) {
-  const byLabel = Map.groupBy(marks, label);
+/** One button per distinct text; pressing it again goes to the next place it occurs. */
+function hitList<T>(hits: T[], label: (hit: T) => string, show: (hit: T) => void) {
   return el(
     "ul",
     { className: "hits" },
-    ...[...byLabel].map(([text, same]) => {
+    ...[...Map.groupBy(hits, label)].map(([text, same]) => {
       let next = 0;
-      const button = el("button", { type: "button", title: `Show in input: ${text}` }, el("code", {}, text));
+      const button = el("button", { type: "button", title: `Show: ${text}` }, el("code", {}, text));
       if (same.length > 1) button.append(el("small", {}, `${same.length} times`));
-      button.onclick = () => jumpTo(same[next++ % same.length]!);
+      button.onclick = () => show(same[next++ % same.length]!);
       return el("li", {}, button);
     }),
   );
 }
 
-function styleList(text: string) {
+const showMark = (mark: Mark) => reveal(source, mark.ranges[0]![0], mark.ranges.at(-1)![1]);
+
+function showStyle({ text, start }: StyleHit) {
+  // Accepted fixes can have shifted the text a little.
+  const at = result.value.startsWith(text, start) ? start : result.value.indexOf(text);
+  if (at >= 0) reveal(result, at, at + text.length);
+}
+
+function styleGroups(text: string): Node[] {
   const hits = findStyle(text);
+  const strong = hits.filter((hit) => !hit.weak);
+  const weak = hits.filter((hit) => hit.weak);
   if (!hits.length) return [];
-  const rows = hits.slice(0, 50).map((hit) => el("li", {}, el("div", {}, el("code", {}, hit.text), el("small", {}, `line ${hit.line}`))));
-  return [
-    el(
-      "div",
-      { className: "group" },
-      el("h3", {}, "Stock phrases", el("span", {}, number.format(hits.length))),
-      el("p", { className: "why" }, "Often read as machine-written. Left as they are; line numbers are for the output"),
-      el("ul", { className: "hits" }, ...rows),
-    ),
-  ];
+  const list = (some: StyleHit[]) =>
+    [...Map.groupBy(some, (hit) => hit.name)].map(([name, same]) =>
+      group(name[0]!.toUpperCase() + name.slice(1), same.length, STYLE_NOTES.get(name)!, hitList(same, (hit) => hit.text.toLowerCase(), showStyle)),
+    );
+  const intro = el(
+    "div",
+    { className: "group second-look" },
+    el("h3", {}, "Worth a second look", el("span", {}, number.format(strong.length))),
+    el("p", { className: "why" }, "Words and habits common in AI writing. Nothing here was changed. A few prove nothing, because people use them too. Many close together stand out."),
+  );
+  const crowd = el(
+    "details",
+    { className: "group" },
+    el("summary", {}, `Ordinary words, only telling in numbers: ${number.format(weak.length)}`),
+    ...list(weak),
+  );
+  return [intro, ...list(strong), ...(weak.length ? [crowd] : [])];
 }
 
 // ---- Gemini's notes
@@ -185,9 +208,7 @@ function noteItem({ quote, problem, fix }: Note) {
   show.onclick = () => {
     const passage = accepted.get(quote) ?? quote;
     const start = result.value.indexOf(passage);
-    if (start < 0) return;
-    result.focus();
-    result.setSelectionRange(start, start + passage.length);
+    if (start >= 0) reveal(result, start, start + passage.length);
   };
   const item = el("li", { className: "note" }, show, el("p", {}, problem));
   if (fix) {
@@ -284,9 +305,9 @@ function updateText() {
     return;
   }
   showTotal(marks.length);
-  const groups = [...Map.groupBy(marks, (mark) => mark.name)].map(([name, same]) => group(name, same.length, hitList(same)));
+  const groups = [...Map.groupBy(marks, (mark) => mark.name)].map(([name, same]) => markGroup(name, same.length, hitList(same, label, showMark)));
   if (!groups.length) groups.push(el("div", { className: "group" }, el("p", { className: "empty" }, "No leftovers in this text.")));
-  patternGroups = [...groups, ...(code.checked ? [] : styleList(clean))];
+  patternGroups = [...groups, ...(code.checked ? [] : styleGroups(clean))];
   drawFound();
 }
 
@@ -344,7 +365,7 @@ function updateImages() {
   for (const { counts } of pictures) for (const name in counts) totals[name] = (totals[name] ?? 0) + counts[name]!;
   const groups = Object.entries(totals).map(([name, total]) => {
     const rows = pictures.filter((p) => p.counts[name]).map((p) => el("li", {}, el("div", {}, el("code", {}, p.name))));
-    return group(name, total, el("ul", { className: "hits" }, ...rows));
+    return markGroup(name, total, el("ul", { className: "hits" }, ...rows));
   });
   if (!groups.length) groups.push(el("div", {}, el("p", { className: "empty" }, "No metadata in these images.")));
   $("found").replaceChildren(...notes, ...groups);

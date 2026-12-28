@@ -16,19 +16,28 @@ class Rule(NamedTuple):
     name: str
     regex: re.Pattern[str]
     keep: int
+    until: str
+    weak: bool
 
 
 class StyleHit(NamedTuple):
     line: int
     name: str
     text: str
+    weak: bool
 
 
 def _compile(section: str) -> list[Rule]:
     return [
-        Rule(r["name"], re.compile(r["pattern"], re.IGNORECASE if r.get("ignoreCase") else 0), r.get("keep", 0))
-        for r in RULES[section]
+        Rule(r["name"], _regex(r), r.get("keep", 0), r.get("until", ""), r.get("weak", False)) for r in RULES[section]
     ]
+
+
+def _regex(rule: dict) -> re.Pattern[str]:
+    if "words" in rule:
+        words = "|".join(rule["words"]).replace("'", "['’]")
+        return re.compile(f"(?:^|[^A-Za-z0-9-])({words})(?:[^A-Za-z0-9-]|$)", re.IGNORECASE)
+    return re.compile(rule["pattern"], re.IGNORECASE if rule.get("ignoreCase") else 0)
 
 
 INLINE = _compile("inline")
@@ -199,6 +208,7 @@ def _clean_prose(text: str, counts: Counter[str]) -> str:
     out: list[str] = []
     fence = 0
     skip_blank = tail_dropped = False
+    until = ""  # The closing line of a block whose opening line was dropped.
     for line in text.split("\n"):
         body = line.removesuffix("\r")
         ticks, rest = _fence(body)
@@ -213,8 +223,10 @@ def _clean_prose(text: str, counts: Counter[str]) -> str:
             out.append(line)
             continue
         credit = next((r for r in LINES if r.regex.search(body)), None)
-        if credit:
-            counts[credit.name] += 1
+        if credit or (until and body.strip(BLANK) == until):
+            if credit:
+                counts[credit.name] += 1
+            until = credit.until if credit else ""
             tail_dropped = True
             skip_blank = not out or _is_blank(out[-1])
             continue
@@ -267,7 +279,10 @@ def clean_text(text: str, prose: bool = True) -> tuple[str, dict[str, int]]:
 
 
 def find_style(text: str) -> list[StyleHit]:
-    """List phrases that read as machine-written. Nothing is changed."""
+    """List words and habits that read as machine-written. Nothing is changed.
+
+    Weak hits are ordinary words and marks; only a crowd of them says anything.
+    """
     hits: list[StyleHit] = []
     fence = 0
     for number, line in enumerate(text.split("\n"), 1):
@@ -277,9 +292,24 @@ def find_style(text: str) -> list[StyleHit]:
                 fence = 0
             continue
         if ticks and "`" not in rest:
-            fence = ticks
-            continue
+            fence = ticks  # The opening line itself is still looked at.
         for code, piece in _split_code(line):
             if not code:
-                hits += [StyleHit(number, r.name, m.group(1)) for r in STYLE for m in r.regex.finditer(piece)]
+                hits += [StyleHit(number, rule.name, piece[start:end], rule.weak) for start, end, rule in _style_spans(piece)]
     return hits
+
+
+def _style_spans(piece: str) -> list[tuple[int, int, Rule]]:
+    found = []
+    for order, rule in enumerate(STYLE):
+        pos = 0
+        while m := rule.regex.search(piece, pos):
+            found.append((m.start(1), -m.end(1), order))
+            pos = m.end(1)
+    # Where hits overlap, the longest one from the earliest start says it all.
+    spans, last = [], 0
+    for start, minus_end, order in sorted(found):
+        if start >= last:
+            last = -minus_end
+            spans.append((start, last, STYLE[order]))
+    return spans

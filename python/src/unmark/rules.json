@@ -1,42 +1,128 @@
 {
-  "proseExtensions": ["", ".md", ".markdown", ".mdx", ".txt", ".rst", ".adoc", ".org", ".tex", ".html", ".htm"],
+  "proseExtensions": [
+    "",
+    ".md",
+    ".markdown",
+    ".mdx",
+    ".txt",
+    ".rst",
+    ".adoc",
+    ".org",
+    ".tex",
+    ".html",
+    ".htm"
+  ],
   "inline": [
     {
       "name": "chatgpt-citation",
       "pattern": "\uE200entity\uE202\\[\"[^\"\\n]*\",\"([^\"\\n]*)\"[^\uE200\uE201\\n]*\uE201",
       "keep": 1
     },
-    { "name": "chatgpt-citation", "pattern": "[ \\t]*\uE200[^\uE200\uE201\\n]*\uE201" },
-    { "name": "chatgpt-citation", "pattern": "\uE203([^\uE203\uE204\\n]*)\uE204", "keep": 1 },
     {
       "name": "chatgpt-citation",
-      "pattern": "[ \\t]*(?:cite|filecite|navlist)?(?:turn[0-9]+(?:search|news|view|file|image|academic|finance|forecast|product|reddit|sports|video|fetch|open|click|maps|business)[0-9]+)+(?:L[0-9]+(?:-L[0-9]+)?)?"
+      "pattern": "[ \\t]*\uE200[^\uE200\uE201\\n]*\uE201"
     },
-    { "name": "chatgpt-citation", "pattern": "[ \\t]*:contentReference\\[oaicite:[0-9]+\\](?:\\{index=[0-9]+\\})?" },
-    { "name": "chatgpt-citation", "pattern": "[ \\t]*\\[oaicite:[0-9]+\\](?:\\{index=[0-9]+\\})?" },
+    {
+      "name": "chatgpt-citation",
+      "pattern": "\uE203([^\uE203\uE204\\n]*)\uE204",
+      "keep": 1
+    },
+    {
+      "name": "chatgpt-citation",
+      "pattern": "[ \\t]*\uEA01[0-9]+\uEA02"
+    },
+    {
+      "name": "chatgpt-citation",
+      "pattern": "[ \\t]*(?:cite|filecite|navlist|i)?(?:turn[0-9]+(?:search|news|view|file|image|academic|finance|forecast|product|reddit|sports|video|fetch|open|click|maps|business)[0-9]+)+(?:L[0-9]+(?:-L[0-9]+)?)?"
+    },
+    {
+      "name": "chatgpt-citation",
+      "pattern": "\\^\\[([^\\]\\n]*)\\]\\(\\{[\"“”]attribution[\"“”]:[ ]?\\{[\"“”]attributableIndex[\"“”]:[ ]?[\"“”][0-9-]+[\"“”]\\}\\}\\)",
+      "keep": 1
+    },
+    {
+      "name": "chatgpt-citation",
+      "pattern": "[ \\t]*\\]?\\(\\{[\"“”]attribution[\"“”]:[ ]?\\{[\"“”]attributableIndex[\"“”]:[ ]?[\"“”][0-9-]+[\"“”]\\}\\}\\)"
+    },
+    {
+      "name": "chatgpt-citation",
+      "pattern": "[ \\t]*:contentReference\\[oaicite:[0-9]+\\](?:\\{index=[0-9]+\\})?"
+    },
+    {
+      "name": "chatgpt-citation",
+      "pattern": "[ \\t]*\\[oaicite:[0-9]+\\](?:\\{index=[0-9]+\\})?"
+    },
+    {
+      "name": "chatgpt-block",
+      "pattern": ":{0,3}[^ \\t\\n:{}]*\\{vari[^={}\\n]*=[\"“”][^{}\\n]*id=[\"“”][0-9]{4,6}[\"“”][^{}\\n]*\\}[ \\t]*([^\\n]*?)[ \\t]*:::[ \\t]*$",
+      "keep": 1
+    },
+    {
+      "name": "chatgpt-block",
+      "pattern": ":{0,3}[^ \\t\\n:{}]*\\{vari[^={}\\n]*=[\"“”][^{}\\n]*id=[\"“”][0-9]{4,6}[\"“”][^{}\\n]*\\}[ \\t]?"
+    },
     {
       "name": "chatgpt-citation",
       "pattern": "[ \\t]*(?:\\(\\[oai_citation:[0-9]+‡[^\\]\\n]*\\]\\([^)\\n]*\\)\\)|\\[oai_citation:[0-9]+‡[^\\]\\n]*\\]\\([^)\\n]*\\))"
     },
-    { "name": "chatgpt-citation", "pattern": "[ \\t]*【[0-9]+(?::[0-9]+)?†[^】\\n]*】" },
-    { "name": "gemini-citation", "pattern": "\\[cite_(?:start|end)\\]" },
-    { "name": "gemini-citation", "pattern": "[ \\t]*\\[cite: ?[0-9]+(?:, ?[0-9]+)*\\]" },
-    { "name": "grok-citation", "pattern": "[ \\t]*<grok:render[^>\\n]*>(?:<argument[^>\\n]*>[^<\\n]*</argument>)*</grok:render>" },
-    { "name": "perplexity-citation", "pattern": "[ \\t]*\\[attached_(?:file|image):[0-9]+\\]" },
-    { "name": "claude-tag", "pattern": "<cite index=\"[0-9][0-9,:-]*\">([^<\\n]*)</cite>", "keep": 1 },
-    { "name": "claude-tag", "pattern": "</?(?:antml:cite|antArtifact)(?:[ \\t][^>\\n]*)?>" },
+    {
+      "name": "chatgpt-citation",
+      "pattern": "[ \\t]*【[0-9]+(?::[0-9]+)?†[^】\\n]*】"
+    },
+    {
+      "name": "gemini-citation",
+      "pattern": "\\[span_[0-9]+\\]\\((?:start|end)_span\\)"
+    },
+    {
+      "name": "gemini-citation",
+      "pattern": "\\[cite_(?:start|end)\\]"
+    },
+    {
+      "name": "gemini-citation",
+      "pattern": "[ \\t]*\\[cite: ?[0-9]+(?:, ?[0-9]+)*\\]"
+    },
+    {
+      "name": "grok-citation",
+      "pattern": "[ \\t]*</?grok-card[^>\\n]*>"
+    },
+    {
+      "name": "grok-citation",
+      "pattern": "[ \\t]*\\[[^\\]\\n]*\\]\\(grok_render_citation_card_json=\\{[^)\\n]*\\}\\)"
+    },
+    {
+      "name": "grok-citation",
+      "pattern": "[ \\t]*<grok:render[^>\\n]*>(?:<argument[^>\\n]*>[^<\\n]*</argument>)*</grok:render>"
+    },
+    {
+      "name": "perplexity-citation",
+      "pattern": "[ \\t]*\\[(?:web|attached_file|attached_image):[0-9]{1,3}\\]"
+    },
+    {
+      "name": "claude-tag",
+      "pattern": "<cite index=\"[0-9][0-9,:-]*\">([^<\\n]*)</cite>",
+      "keep": 1
+    },
+    {
+      "name": "claude-tag",
+      "pattern": "</?(?:antml:cite|antArtifact)(?:[ \\t][^>\\n]*)?>"
+    },
     {
       "name": "tracking-link",
-      "pattern": "(\\?)utm_source=(?:chatgpt\\.com|chat\\.openai\\.com|openai|claude\\.ai|perplexity(?:\\.ai)?|copilot\\.com|gemini(?:\\.google\\.com)?|grok\\.com)(?:&amp;|&)",
+      "pattern": "(\\?)(?:utm_source|referrer)=(?:chatgpt\\.com|chat\\.openai\\.com|openai|claude\\.ai|perplexity(?:\\.ai)?|copilot\\.com|gemini(?:\\.google\\.com)?|grok\\.com)(?:&amp;|&)",
       "keep": 1
     },
     {
       "name": "tracking-link",
-      "pattern": "(?:\\?|&amp;|&)utm_source=(?:chatgpt\\.com|chat\\.openai\\.com|openai|claude\\.ai|perplexity(?:\\.ai)?|copilot\\.com|gemini(?:\\.google\\.com)?|grok\\.com)([^A-Za-z0-9_~%-]|$)",
+      "pattern": "(?:\\?|&amp;|&)(?:utm_source|referrer)=(?:chatgpt\\.com|chat\\.openai\\.com|openai|claude\\.ai|perplexity(?:\\.ai)?|copilot\\.com|gemini(?:\\.google\\.com)?|grok\\.com)([^A-Za-z0-9_~%-]|$)",
       "keep": 1
     }
   ],
   "lines": [
+    {
+      "name": "chatgpt-block",
+      "pattern": "^[ \\t]*:{0,3}[^ \\t\\n:{}]*\\{vari[^={}\\n]*=[\"“”][^{}\\n]*id=[\"“”][0-9]{4,6}[\"“”][^{}\\n]*\\}[ \\t]*$",
+      "until": ":::"
+    },
     {
       "name": "ai-credit-line",
       "pattern": "^[ \\t]*co-authored-by:[^<\\n]*<(?:noreply@anthropic\\.com|noreply@openai\\.com|cursoragent@cursor\\.com|(?:noreply|aider)@aider\\.chat|(?:[0-9]+\\+)?copilot@users\\.noreply\\.github\\.com|(?:[0-9]+\\+)?(?:copilot|copilot-swe-agent|claude|cursor|devin-ai-integration|google-labs-jules|gemini-code-assist|chatgpt-codex-connector)\\[bot\\]@users\\.noreply\\.github\\.com)>[ \\t]*$",
@@ -47,21 +133,708 @@
       "pattern": "^[ \\t]*[_*]*(?:🤖[ \\t]*)?[_*]*generated (?:with|by) (?:\\[(?:claude code|claude|codex|openai codex|chatgpt|cursor|github copilot|copilot|gemini cli|gemini)\\]\\([^)\\n]*\\)|(?:claude code|claude|codex|openai codex|chatgpt|cursor|github copilot|copilot|gemini cli|gemini))[_*.]*[ \\t]*$",
       "ignoreCase": true
     },
-    { "name": "ai-credit-line", "pattern": "^[ \\t]*claude-session:[ \\t]*https://claude\\.ai/[^ \\t\\n]*[ \\t]*$", "ignoreCase": true },
-    { "name": "ai-credit-line", "pattern": "^[ \\t]*<?https://claude\\.ai/code/session_[A-Za-z0-9]+>?[ \\t]*$" }
+    {
+      "name": "ai-credit-line",
+      "pattern": "^[ \\t]*claude-session:[ \\t]*https://claude\\.ai/[^ \\t\\n]*[ \\t]*$",
+      "ignoreCase": true
+    },
+    {
+      "name": "ai-credit-line",
+      "pattern": "^[ \\t]*<?https://claude\\.ai/code/session_[A-Za-z0-9]+>?[ \\t]*$"
+    }
   ],
   "style": [
     {
-      "name": "stock word",
-      "pattern": "(?:^|[^A-Za-z])(delv(?:e|es|ed|ing)|tapestry|pivotal|seamless(?:ly)?|testament to|underscor(?:es|ed|ing)|multifaceted|meticulous(?:ly)?|game-changer|ever-evolving|fast-paced world)(?:[^A-Za-z]|$)",
+      "name": "stock heading",
+      "why": "Section titles chatbots reach for",
+      "pattern": "^[ ]{0,3}(?:#{1,6} +|\\*\\*)[^A-Za-z\\n]{0,6}((?:conclusion|summary|key takeaways|final thoughts|overview|challenges(?: and [a-z ]+)?|future (?:outlook|prospects|directions)|awards and recognition|recognition|legacy and impact|impact and legacy|about me|my interests|my contributions|welcome to my [a-z ]+)[!.:]?)(?:\\*\\*)?[ \\t\\r]*$",
       "ignoreCase": true
     },
-    { "name": "not X, it's Y", "pattern": "(it(?:'|’)s not (?:just |only |about )?[^.,;—\\n]{1,60}[.,;—] ?it(?:'|’)s)", "ignoreCase": true },
     {
-      "name": "chat filler",
-      "pattern": "(great question|i hope this helps|as an ai language model|it(?:'|’)s (?:important|worth) (?:to note|noting) that|in conclusion,|let me know if you(?:'|’)d like)",
+      "name": "chat reply",
+      "why": "Written to you by the chatbot, not for your reader",
+      "words": [
+        "i hope (?:this|that|it) helps",
+        "i hope you (?:find|found) this",
+        "i hope this (?:message|email) finds you well",
+        "(?:certainly|absolutely|of course|sure|sure thing)!",
+        "you're absolutely right",
+        "great question",
+        "would you like (?:me )?to",
+        "would you like",
+        "is there anything else",
+        "let me know (?:if|what|how|when|whether)",
+        "let us know (?:if|what|how)",
+        "feel free to (?:ask|reach|customi[sz]e|leave|let|adjust|modify|contact|check|use|edit)",
+        "don't hesitate to",
+        "if you have any (?:more |further |other |additional )?questions",
+        "if there are (?:any )?specific issues",
+        "happy to help",
+        "i'(?:d|ll) be happy to",
+        "i can help (?:you )?(?:draft|write|with|you)",
+        "(?:a )?more detailed breakdown",
+        "here is an? (?:detailed|comprehensive|concise|revised|polished|refined|structured|short|brief|template|version|draft|list|breakdown|summary)",
+        "here's an? (?:detailed|comprehensive|concise|revised|polished|refined|structured|in-depth|short|brief|template|version|draft|list|breakdown|summary|professional)",
+        "here are (?:several|some|a few|the key|[0-9]+)",
+        "below is an? (?:detailed|comprehensive|structured|concise|brief)",
+        "you can copy and paste",
+        "copy and paste this",
+        "final (?:important )?tip",
+        "concise edit summary",
+        "(?:chatgpt|claude|gemini|copilot|grok) (?:said|responded|replied)",
+        "a wikipedia-style (?:article|biography|draft|paraphrase)",
+        "(?:i have |i've )?carefully reviewed",
+        "for any inconvenience",
+        "may have caused",
+        "(?:we |i )?can't wait to hear",
+        "exciting times ahead",
+        "happy (?:editing|writing|coding|reading)!",
+        "let's connect",
+        "let's collaborate"
+      ]
+    },
+    {
+      "name": "chatbot about itself",
+      "why": "Refusals, knowledge cutoffs and remarks about its sources",
+      "words": [
+        "as an ai(?: language)? model",
+        "as an ai",
+        "as a large(?:-scale)? language model",
+        "i(?:'m| am) sorry, but",
+        "i(?:'m| am) unable to",
+        "i can(?:'t|not) (?:directly|offer|provide|assist|browse|access)",
+        "as of my (?:last|latest|most recent) (?:knowledge |training )?(?:update|cutoff)",
+        "up to my last (?:training |knowledge )?update",
+        "my (?:training data|knowledge cutoff)",
+        "knowledge cutoff",
+        "based (?:only |solely )?on (?:the )?(?:available|provided) (?:information|sources|text|search results)",
+        "based (?:only |solely )?on the information (?:you've |you have )?(?:shared|provided)",
+        "in the (?:provided|available) (?:sources|search results|text|information)",
+        "(?:is|are|isn't|aren't|not) (?:widely|extensively|publicly) (?:available|documented|disclosed|transcribed|known)",
+        "(?:not )?extensively documented",
+        "readily available sources",
+        "(?:while )?(?:specific|exact|detailed) (?:details|information)(?: about [^.,;\\n]{1,60})? (?:is|are|remains?) (?:limited|scarce|unavailable|not)",
+        "(?:maintains|keeps|kept|maintained) a low profile",
+        "(?:keeps|kept|keeping) (?:his|her|their|personal) (?:personal )?(?:details|life|matters) private",
+        "there is no specific"
+      ]
+    },
+    {
+      "name": "unfilled blank",
+      "why": "A gap the chatbot left for you to fill in",
+      "pattern": "(\\[(?:your|insert|describe|add|enter|provide|link to|name of|name|date|title|company|recipient|topic|specific|brief|fun fact|list any|interesting|another|award|article title|join date|first edit|city|email|phone)(?: [^\\]\\n]{0,120})?\\]|insert_[a-z0-9_]+|paste_[a-z0-9_]*(?:url|here)[a-z0-9_]*|(?:19|20)[0-9][0-9]-xx-xx|https?://(?:www\\.)?example\\.(?:com|org)/(?:source|link|article|ref)[a-z0-9_/-]*|\\|[ ]*url[ ]*=[ ]*url)",
       "ignoreCase": true
     },
-    { "name": "em dash", "pattern": "(—)" }
+    {
+      "name": "possible chatbot code",
+      "why": "Looks like broken output. Check it, because it can also be real",
+      "pattern": "((?:[A-Za-z][A-Za-z. ]{2,30}\\+[1-9]){2,}|(?:Wikipedia|Reddit|YouTube|Medium|GitHub|LinkedIn|Forbes|Reuters|[A-Za-z0-9-]+\\.(?:com|org|net|io|gov|edu))\\+[1-9]|https?://[^ \\t\\n)]*ppl-ai-file-upload[^ \\t\\n)]*|grok_card|generated-reference-identifier|</?mark>|\\{\\{DEFAULTSORT, [^}\\n]*\\}\\}|Category (?:people|births|from|of)[a-zA-Z ]*)"
+    },
+    {
+      "name": "note to the editor",
+      "why": "Instructions the chatbot left in the text",
+      "pattern": "(<!--[ ]*(?:add|check|verify|confirm|insert|replace|note|editor|todo|optional|source)[^\\n]{0,160}|(?:editor(?:'s|ial)?|drafting|submission|reviewer) note(?: \\([^)\\n]*\\))?:|before (?:publishing|publication|submitting|submission)|after the draft is accepted|once (?:confirmed|available|verified)|source audit|delete this section)",
+      "ignoreCase": true
+    },
+    {
+      "name": "inflated importance",
+      "why": "Tells the reader something matters instead of showing it",
+      "words": [
+        "(?:is|are|was|were|as|remains?|stands as|serves as|an enduring) a (?:testament|reminder)(?: to| of)?",
+        "a testament to",
+        "(?:play(?:s|ed|ing)? )?an? (?:crucial|pivotal|vital|significant|key|central|important|major|essential|critical|instrumental) (?:role|moment|part|step|milestone|cent(?:er|re))",
+        "(?:crucial|pivotal|vital|key|defining) (?:role|moment)s?",
+        "(?:underscor|highlight|emphasi[sz]|reflect|demonstrat|illustrat)(?:e|es|ed|ing|s) (?:its|the|their|his|her) (?:[A-Za-z-]+ )?(?:importance|significance|relevance|influence|legacy|role|need)",
+        "(?:its|their|his|her|the) (?:enduring|lasting|continued|ongoing|growing|broader|wider|cultural|historical) (?:importance|significance|relevance|influence|impact|legacy|appeal)",
+        "(?:enduring|lasting) (?:impact|influence|legacy|impression|relevance|importance|mark)",
+        "leav(?:e|es|ing) a lasting (?:impact|impression|mark|legacy)",
+        "reflect(?:s|ed|ing)? (?:a |the )?(?:broader|wider|growing)",
+        "symboli[sz](?:es|ed|ing) (?:its|the|a|their)",
+        "contribut(?:es|ed|ing) to the",
+        "set(?:s|ting)? the stage for",
+        "(?:marking|shaping) (?:the|a|an|its|their)",
+        "(?:mark|represent)(?:s|ed|ing)? a (?:[A-Za-z-]+ )?(?:shift|turning point|milestone|step forward|departure)",
+        "(?:key )?turning point",
+        "watershed moment",
+        "(?:[A-Za-z-]+ly |ever-?)?evolving landscape",
+        "(?:changing|shifting) landscape",
+        "focal point",
+        "indelible mark",
+        "deeply rooted",
+        "(?:is |was |forms )?part of (?:a|the) (?:broader|wider|larger)",
+        "(?:broader|wider) (?:movement|history|context|implications|significance|trend|trends|picture|conversation|landscape)",
+        "rich (?:cultural |historical )?(?:heritage|history|tradition|traditions|tapestry|culture)",
+        "profound heritage",
+        "steadfast dedication",
+        "solidif(?:y|ies|ied|ying)(?: (?:its|their|his|her))?",
+        "continues? to captivate",
+        "transformative (?:power|impact|potential|force)",
+        "crucial for the survival",
+        "plays a role in the ecosystem",
+        "distinction (?:matters|is important)",
+        "(?:should|must) not be underestimated"
+      ]
+    },
+    {
+      "name": "claims a wider debate",
+      "why": "Says a topic shaped discussion without saying whose",
+      "words": [
+        "(?:shap|influenc|inform)(?:es|ed|ing) (?:[A-Za-z-]+ ){0,3}(?:conversations?|discussions?|debates?|discourse)",
+        "(?:has |have )?(?:generated|sparked|fuel(?:l)?ed|ignited|prompted|started) (?:[A-Za-z-]+ ){0,2}(?:debates?|discussions?|conversations?|reflection)",
+        "contribut(?:es|ed|ing) to (?:wider|broader|ongoing) (?:discussions?|debates?|conversations?)",
+        "(?:part of|remained part of) (?:[A-Za-z-]+ )?debates?",
+        "rais(?:es|ed|ing) (?:important |philosophical |ethical |broader |profound )?questions about",
+        "fuels (?:[A-Za-z-]+ )?debates?"
+      ]
+    },
+    {
+      "name": "source padding",
+      "why": "Describes the coverage instead of citing it",
+      "words": [
+        "independent coverage",
+        "(?:local|regional|national|international|major|prominent|various|multiple|music|business|tech) (?:media|news|media and news) (?:outlets?|networks?|coverage)",
+        "(?:music|business|tech) outlets",
+        "trade publications",
+        "(?:has |have |was |were |been )*(?:featured|profiled|cited|quoted|mentioned|documented) (?:in|by|across) (?:[A-Za-z-]+ )?(?:major|national|regional|prominent|leading|various|numerous|several|multiple)",
+        "(?:has|have) been (?:widely|extensively) (?:covered|documented|cited|featured)",
+        "(?:maintains?|has|have|with|keeps) an? (?:active|strong|robust|growing|significant) (?:social media|digital|online) presence",
+        "(?:social media|digital|online) presence",
+        "(?:the )?(?:databases?|records?|listings?|filings?|article|biography|website|archive) (?:identif|list|describ|record)(?:y|ies|ied|s|es|ed|e) (?:[A-Za-z-]+ )?(?:as|that)",
+        "(?:was|were|been) identified (?:by [A-Za-z-]+ )?as",
+        "professional profile lists",
+        "awards and recognition"
+      ]
+    },
+    {
+      "name": "empty commentary",
+      "why": "An -ing phrase that adds an opinion, not a fact",
+      "words": [
+        "(?:highlighting|underscoring|emphasi[sz]ing|showcasing|ensuring|reflecting|symboli[sz]ing|cultivating|fostering|encompassing|enhancing|demonstrating|illustrating|solidifying|cementing|embodying|exemplifying|reinforcing|facilitating|enabling|driving|evoking|celebrating|honou?ring|confirming|revealing|offering|creating|providing) (?:the|its|their|his|her|a|an|how|that|both|key|valuable)",
+        "valuable insights?",
+        "key insights?",
+        "actionable insights?",
+        "(?:align|resonat)(?:s|es|ed|ing|e)? with"
+      ]
+    },
+    {
+      "name": "vague source",
+      "why": "Credits a claim to nobody in particular",
+      "words": [
+        "industry (?:reports|experts|observers|analysts|publications)",
+        "observers (?:have )?(?:not(?:e|ed)|cit(?:e|ed)|sa(?:y|id)|suggest(?:ed)?|describ(?:e|ed))",
+        "(?:many |some |several |most )?(?:experts|critics|scholars|researchers|analysts|historians|commentators|reviewers) (?:have )?(?:argued?|say|said|believed?|suggest(?:ed)?|not(?:e|ed)|agree|contend|point out|treat|described?)",
+        "(?:some|many) (?:critics|people|experts) (?:argue|say|believe)",
+        "(?:studies|research|evidence|data) (?:has |have )?(?:shows?|shown|suggests?|indicates?|found|demonstrates?)",
+        "(?:several|multiple|numerous|various) (?:sources|publications|studies|reports|outlets|reviewers|scholars)",
+        "(?:media outlets|sources) (?:have )?(?:not(?:e|ed)|report(?:ed)?|describ(?:e|ed))",
+        "(?:is|are|was|were|been) (?:widely|often|generally|commonly|frequently) (?:regarded|considered|seen|viewed|described|recogni[sz]ed|interpreted|credited|mentioned|associated)",
+        "(?:has|have) been described as",
+        "is described in scholarship",
+        "of interest to (?:researchers|scholars|conservationists)",
+        "according to (?:some|many|various|several) (?:sources|experts|reports)"
+      ]
+    },
+    {
+      "name": "challenges and outlook",
+      "why": "The stock ending: despite problems, a bright future",
+      "words": [
+        "despite (?:its|their|these|this|the|his|her) (?:[A-Za-z-]+ ){0,4}(?:challenges|success|successes|promise|popularity|prosperity|potential|limitations|obstacles|setbacks|advantages|importance|growth|applications|ability)",
+        "fac(?:e|es|ed|ing) (?:[A-Za-z-]+ ){0,2}challenges",
+        "presents? (?:numerous|several|significant|unique) challenges",
+        "(?:looming|new|emerging|typical|contemporary) challenges",
+        "challenges and (?:legacy|opportunities|future [A-Za-z-]+|limitations|criticism)",
+        "future (?:outlook|prospects|directions|challenges)",
+        "continues? to (?:evolve|thrive|grow|play|inspire|shape|serve|resonate|adapt)",
+        "ongoing (?:initiatives|efforts)",
+        "efforts are ongoing",
+        "as the (?:world|industry|field|technology|global economy|landscape) continues to",
+        "in the (?:coming|years ahead|decades ahead) (?:years|decades)",
+        "emerging trends"
+      ]
+    },
+    {
+      "name": "advertising tone",
+      "why": "Reads like a brochure",
+      "words": [
+        "nestled",
+        "in the heart of",
+        "groundbreaking",
+        "ground-breaking",
+        "renowned",
+        "breathtaking",
+        "(?:stunning |unspoiled )?natural beauty",
+        "diverse (?:array|range|mix)",
+        "a wide (?:array|range) of",
+        "commitment to",
+        "exemplif(?:y|ies|ied)",
+        "boast(?:s|ed|ing)?(?: a| an)?",
+        "cutting-edge",
+        "state-of-the-art",
+        "game[- ]chang(?:er|ers|ing)",
+        "hidden gems?",
+        "beacon of hope",
+        "beacons?",
+        "treasure trove",
+        "captivat(?:e|es|ed|ing)",
+        "compelling journey",
+        "alluring",
+        "beyond the surface allure",
+        "designed to enhance",
+        "a gateway to",
+        "gateway to",
+        "your (?:gateway|ticket|passport) to",
+        "your companion",
+        "join us",
+        "(?:master|mastering) the art of",
+        "pav(?:e|es|ed|ing) the way (?:for|to)",
+        "revolutioni[sz](?:e|es|ed|ing)",
+        "seamlessly marries",
+        "unlock(?:s|ed|ing)? (?:the|your|new|its)",
+        "unveil(?:s|ed|ing)?",
+        "emerged as a (?:popular|leading|powerful|key)",
+        "hustle and bustle",
+        "sights unseen",
+        "sounds unheard",
+        "(?:out|outside)(?: of)? the box",
+        "harness(?:es|ed|ing)?(?: the power of)?",
+        "elevat(?:e|es|ed|ing)",
+        "bustling",
+        "lively community",
+        "close-knit",
+        "dynamic hub",
+        "a solution for every",
+        "empower(?:s|ed|ing|ment)?",
+        "superpower",
+        "one-stop shop",
+        "take your [A-Za-z-]+ to the next level"
+      ]
+    },
+    {
+      "name": "stock opening",
+      "why": "A set-up line that delays the point",
+      "words": [
+        "in today's (?:[A-Za-z-]+[ -]){0,4}(?:world|landscape|age|era|society|environment|market|economy)",
+        "in the (?:dynamic|fast-paced|ever-evolving|ever-changing|rapidly evolving|digital) (?:world|landscape|realm|age|era)(?: of)?",
+        "fast-paced(?: world)?",
+        "fast-moving",
+        "(?:ever-?(?:evolving|changing|shifting)|rapidly (?:evolving|changing))",
+        "have you ever wondered",
+        "what is the significance of",
+        "(?:in|throughout) this (?:comprehensive |travel |in-depth )?(?:guide|article|blog post|post)",
+        "this (?:article|guide|post) (?:acts|aims|embarks|endeavou?rs|invites|is your|serves|takes|will|explores|delves)",
+        "we invite you to",
+        "(?:let's |let us )?div(?:e|es|ing)(?: (?:in|into|deep|deeper))?(?: the world of)?",
+        "let's (?:explore|unpack|decode|break (?:it|this) down|take a (?:closer )?look|delve|talk about)",
+        "(?:but )?here's (?:the (?:thing|deal|pitch|truth|kicker|catch|problem|reality)|why|what|how|where)",
+        "here's",
+        "hot take",
+        "and honestly",
+        "honestly\\?",
+        "the (?:result|best part|kicker|catch|takeaway|truth|answer|bottom line)\\?",
+        "then i reali[sz]ed",
+        "what nobody(?:'s| is) (?:saying|telling|talking)",
+        "no fluff",
+        "shouting into the void",
+        "(?:key|main) takeaways?",
+        "at (?:its|the|their) core(?: of)?",
+        "whether you're",
+        "embark(?:s|ed|ing)?(?: on(?: an?)?(?: [A-Za-z-]+)? journey)?"
+      ]
+    },
+    {
+      "name": "convoluted phrase",
+      "why": "A long way round to a simple point",
+      "words": [
+        "a comprehensive (?:overview|guide|understanding|analysis|approach)",
+        "a dynamic interplay",
+        "an? myriad(?: of)?",
+        "bridg(?:e|es|ed|ing) the gap(?: between)?",
+        "converge to forge a path",
+        "evolving over time",
+        "from an? (?:holistic|broader) perspective",
+        "on a broader scale",
+        "in-depth",
+        "intricacies involved",
+        "navigat(?:e|es|ed|ing) (?:the|a|an|these|this) (?:[A-Za-z-]+ ){0,2}(?:maze|waters|landscape|complexities|challenges|world|diverse|terrain)",
+        "peel(?:s|ed|ing)? back the layers",
+        "the spectrum of",
+        "uncover(?:s|ed|ing)? the (?:layers|science|secrets|mysteries)",
+        "underpinning principles",
+        "unravel(?:l)?(?:s|ed|ing)? the",
+        "travers(?:e|es|ed|ing) the",
+        "shed(?:s|ding)? light on",
+        "harness the potential",
+        "unlock the potential"
+      ]
+    },
+    {
+      "name": "not X but Y",
+      "why": "Knocks down a claim nobody made",
+      "words": [
+        "it's not (?:just |only |merely |simply |about |just about )*[^.,;:—\\n]{1,60}[.,;:—] ?it(?:'s| is)(?: about)?",
+        "it is not (?:just |only |merely |simply |about )*[^.,;:—\\n]{1,60}[.,;:—] ?it(?:'s| is)",
+        "it(?:'s| is) not [^.,;:—\\n]{1,60}, but",
+        "(?:this|that|these|those|they)(?:'s| is| are|'re)?(?: not|n't| isn't| aren't) (?:just |only |merely |simply )?[^.,;:—\\n]{1,60} ?[.,;:—] ?(?:it|they)(?:'s| is|'re| are)",
+        "(?:is|are|was|were|does|do)(?:n't| not) (?:just|only|merely|simply)",
+        "not (?:only|just|merely|simply|solely) [^.;\\n]{1,80}?,? but(?: also)?",
+        "not only",
+        "(?:is|are|was) not (?:an?|the) [^.,;\\n]{1,40} but",
+        "no [^.,;\\n]{1,30}[.,] no [^.,;\\n]{1,30}[.,] (?:just|only)",
+        "what matters is",
+        "that's the real",
+        "rather than",
+        "more than just"
+      ]
+    },
+    {
+      "name": "corrective disclaimer",
+      "why": "Warns against a reading nobody proposed (common since mid-2026)",
+      "words": [
+        "should (?:not )?be (?:treated|understood|read|presented|interpreted|viewed|regarded|seen) as",
+        "should be (?:distinguished|differentiated) from",
+        "should not be confused with",
+        "(?:does|do|did)(?: not|n't) (?:by (?:itself|themselves) |on (?:its|their) own |necessarily )?(?:establish|prove|imply|constitute|demonstrate|confirm)",
+        "(?:is|are) not (?:to be )?confused with",
+        "to (?:avoid|prevent) confusion",
+        "crucial to differentiate"
+      ]
+    },
+    {
+      "name": "hedge",
+      "why": "Softens the claim until it says little",
+      "words": [
+        "(?:it's|it is) (?:also )?(?:important|crucial|critical|essential|vital|worth|necessary) (?:to )?(?:note|noting|remember|remembering|consider|considering|mention|mentioning|recogni[sz]e|understand|acknowledge|emphasi[sz]e)(?: that)?",
+        "important to (?:note|remember|consider)",
+        "worth (?:noting|mentioning|considering|remembering)",
+        "it should be noted(?: that)?",
+        "(?:results |this |these |requirements )?may vary",
+        "it could be argued",
+        "it depends on",
+        "to (?:a certain|some) (?:extent|degree)",
+        "generally speaking",
+        "by and large",
+        "for the most part",
+        "in many (?:cases|ways|respects)",
+        "arguably",
+        "while it may seem",
+        "advantages and disadvantages"
+      ]
+    },
+    {
+      "name": "tidy ending",
+      "why": "Repeats what was already said",
+      "words": [
+        "in summary",
+        "in conclusion",
+        "in short",
+        "in essence",
+        "to conclude",
+        "to summari[sz]e",
+        "to sum up",
+        "to recap",
+        "all in all",
+        "all things considered",
+        "in a nutshell",
+        "at the end of the day",
+        "overall,",
+        "ultimately",
+        "the bottom line",
+        "looking ahead",
+        "moving forward",
+        "going forward",
+        "only time will tell"
+      ]
+    },
+    {
+      "name": "AI vocabulary",
+      "why": "Words chatbots used far more than people did, mostly 2023 to 2025",
+      "words": [
+        "align(?:s|ed|ing|ment)?",
+        "bolster(?:s|ed|ing)?",
+        "crucial(?:ly)?",
+        "deep dive",
+        "delv(?:e|es|ed|ing)(?: into)?(?: the world of)?",
+        "emphasi[sz](?:e|es|ed|ing)",
+        "enduring",
+        "enhanc(?:e|es|ed|ing|ement|ements)",
+        "foster(?:s|ed|ing)?",
+        "garner(?:s|ed|ing)?",
+        "highlight(?:s|ed|ing)",
+        "interplay",
+        "intricate(?:ly)?",
+        "intricac(?:y|ies)",
+        "landscape of",
+        "(?:digital|competitive|political|media|cultural|culinary|economic|regulatory|dynamic|modern|current) landscape",
+        "meticulous(?:ly)?",
+        "pivotal",
+        "robust(?:ly|ness)?",
+        "showcas(?:e|es|ed|ing)",
+        "tapestry",
+        "testament",
+        "underscor(?:e|es|ed|ing)",
+        "valuable",
+        "vibrant",
+        "leverag(?:e|es|ed|ing)",
+        "multifaceted",
+        "notably",
+        "nuanced?",
+        "realms?",
+        "seamless(?:ly)?",
+        "streamlin(?:e|es|ed|ing)",
+        "underpin(?:s|ned|ning)?",
+        "vital",
+        "illuminat(?:e|es|ed|ing)",
+        "facilitat(?:e|es|ed|ing)",
+        "cacophony",
+        "palpable",
+        "profound(?:ly)?",
+        "transformative",
+        "gossamer",
+        "metamorphosis",
+        "nexus",
+        "reverberat(?:e|es|ed|ing)",
+        "remnants?",
+        "looms?",
+        "synergy",
+        "holistic",
+        "paradigm"
+      ]
+    },
+    {
+      "name": "2026 favourites",
+      "why": "What current chatbots overuse",
+      "words": [
+        "genuine(?:ly)?",
+        "honestly",
+        "roughly",
+        "truly",
+        "essentially",
+        "plenty of",
+        "quietly",
+        "navigat(?:e|es|ed|ing)",
+        "grounded",
+        "dependable",
+        "echo(?:es|ed|ing)",
+        "prioriti[sz](?:e|es|ed|ing)",
+        "universally",
+        "causal",
+        "empirical(?:ly)?",
+        "correlat(?:e|es|ed|ing)"
+      ]
+    },
+    {
+      "name": "stand-in for “is” or “has”",
+      "why": "A grander verb where a plain one would do",
+      "words": [
+        "(?:serves?|served|serving|stands?|stood|standing|functions?|functioned|operates?|operated) as",
+        "(?:represents?|represented|features|featured|offers|offered|maintains|maintained) an?",
+        "ventured into",
+        "utili[sz](?:e|es|ed|ing)",
+        "passed away",
+        "refers to"
+      ]
+    },
+    {
+      "name": "groups of three",
+      "why": "Three of a kind, by habit rather than need",
+      "pattern": "((?:[A-Za-z'’-]+ ){0,2}[A-Za-z'’-]+, (?:[A-Za-z'’-]+ ){0,2}[A-Za-z'’-]+, and (?:[A-Za-z'’-]+ ){0,1}[A-Za-z'’-]+)",
+      "weak": true
+    },
+    {
+      "name": "false range",
+      "why": "From X to Y, where nothing lies between them",
+      "pattern": "(?:^|[.!?] )(From [a-z'’-]+(?: [a-z'’-]+){0,3} to [a-z'’-]+(?: [a-z'’-]+){0,3},)"
+    },
+    {
+      "name": "dash",
+      "why": "Many models use far more of these than people do",
+      "pattern": "(—)"
+    },
+    {
+      "name": "dots as separators",
+      "why": "Common in chatbot headings and slides",
+      "pattern": "([^ \\n]+ · [^ \\n]+(?: · [^ \\n]+)*)"
+    },
+    {
+      "name": "Title Case Heading",
+      "why": "Chatbots capitalise every main word",
+      "pattern": "^[ ]{0,3}(#{1,6} +[A-Z][A-Za-z'’-]*(?: +(?:and|or|of|the|in|for|to|a|an|on|with|from|by|at|vs\\.?|&))*(?: +[A-Z][A-Za-z'’-]*(?: +(?:and|or|of|the|in|for|to|a|an|on|with|from|by|at|vs\\.?|&))*){2,}:?)[ \\t\\r]*$"
+    },
+    {
+      "name": "bold list label",
+      "why": "Bullets that all start with a bold label",
+      "pattern": "^[ \\t]*(?:[-*•–]|[0-9]{1,2}[.)]) +(\\*\\*[^*\\n]{1,80}(?:\\*\\*[:.]|[:.]\\*\\*))"
+    },
+    {
+      "name": "emoji as decoration",
+      "why": "Emoji in front of a heading or list item",
+      "pattern": "^[ \\t]*(?:#{1,6} +|[-*•] +|\\*\\*)?([🌀-🫿☀-➿])"
+    },
+    {
+      "name": "wrapped in a code block",
+      "why": "The chatbot’s answer box, pasted whole",
+      "pattern": "^[ \\t]*(```(?:wikitext|markdown|text|plaintext))[ \\t\\r]*$",
+      "ignoreCase": true
+    },
+    {
+      "name": "bold text",
+      "why": "Chatbots bold far more phrases than people do",
+      "pattern": "(\\*\\*[^*\\n]{1,80}\\*\\*)",
+      "weak": true
+    },
+    {
+      "name": "curly quotes",
+      "why": "ChatGPT and DeepSeek use them. So do Word, Macs and iPhones",
+      "pattern": "([“”‘’])",
+      "weak": true
+    },
+    {
+      "name": "semicolon",
+      "why": "Some chatbots use them to split lists",
+      "pattern": "(;)",
+      "weak": true
+    },
+    {
+      "name": "vague link",
+      "why": "Says two things are linked, not how",
+      "words": [
+        "in connection (?:with|to)",
+        "connected (?:with|to)",
+        "in association with",
+        "associated with"
+      ],
+      "weak": true
+    },
+    {
+      "name": "transition",
+      "why": "Fine in moderation. Stiff when every sentence has one",
+      "words": [
+        "absolutely",
+        "additionally",
+        "although",
+        "as a consequence",
+        "as a corollary",
+        "as a general rule",
+        "as a matter of fact",
+        "as a result",
+        "as a rule",
+        "as an illustration",
+        "because of this",
+        "by comparison",
+        "by contrast",
+        "by extension",
+        "by the same token",
+        "clearly",
+        "consequently",
+        "despite",
+        "even though",
+        "even if",
+        "for example",
+        "for instance",
+        "for this reason",
+        "furthermore",
+        "however",
+        "in addition",
+        "in fact",
+        "in other words",
+        "indeed",
+        "moreover",
+        "needless(?:ly)? to say",
+        "nevertheless",
+        "next",
+        "nonetheless",
+        "put simply",
+        "such as",
+        "that is to say",
+        "therefore",
+        "to clarify",
+        "to consider",
+        "to elaborate",
+        "to give an example",
+        "to illustrate",
+        "to make matters worse",
+        "to put it (?:differently|simply)",
+        "to reiterate",
+        "to take one example",
+        "to that end",
+        "to this (?:day|effect|end)"
+      ],
+      "weak": true
+    },
+    {
+      "name": "hedging word",
+      "why": "Harmless alone. Vague in numbers",
+      "words": [
+        "apparently",
+        "basically",
+        "could",
+        "fairly",
+        "frequently",
+        "generally",
+        "might",
+        "occasionally",
+        "often",
+        "perhaps",
+        "possibly",
+        "potentially",
+        "presumably",
+        "quite",
+        "rather",
+        "relatively",
+        "seemingly",
+        "sometimes",
+        "somewhat",
+        "typically",
+        "usually"
+      ],
+      "weak": true
+    },
+    {
+      "name": "everyday word",
+      "why": "Ordinary words that also turn up on lists of AI favourites",
+      "words": [
+        "actually",
+        "alright",
+        "associated",
+        "attempted",
+        "authored",
+        "challenges?",
+        "clearer",
+        "commendable",
+        "dance",
+        "diverse",
+        "enable(?:s|d)?",
+        "ensure(?:s|d)?",
+        "excel(?:s|led)?",
+        "expanding",
+        "fancy",
+        "featuring",
+        "in the context of",
+        "imagine",
+        "keen",
+        "key",
+        "matters",
+        "practical",
+        "power",
+        "promptly",
+        "rapidly",
+        "relocated",
+        "remarkabl[ey]",
+        "quickly",
+        "efficiently",
+        "remember that",
+        "rich",
+        "simply",
+        "steady",
+        "sure",
+        "taking into account",
+        "the challenge is",
+        "the key issue is",
+        "the question remains",
+        "towards",
+        "unique"
+      ],
+      "weak": true
+    }
   ]
 }

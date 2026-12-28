@@ -14,7 +14,9 @@ unless -w is given. With no path, or "-", cleans stdin to stdout.
 
   -w, --write   change the files in place
   --prose       treat every text file as prose, source code included
-  --style       also list phrases that read as machine-written (never changed)
+  --style       also list words and habits that read as machine-written
+                (never changed)
+  --style-all   the same, with ordinary words that only matter in numbers
   -h, --help    show this help
 
 Exit status: 0 nothing found or everything cleaned, 1 marks found, 2 error.
@@ -47,7 +49,7 @@ def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")  # Windows defaults to a legacy code page.
-    write = prose = style = False
+    write = prose = style = style_all = False
     paths: list[str] = []
     for i, arg in enumerate(args):
         if arg == "--":
@@ -59,6 +61,8 @@ def main(argv: list[str] | None = None) -> int:
             prose = True
         elif arg == "--style":
             style = True
+        elif arg == "--style-all":
+            style = style_all = True
         elif arg in ("-h", "--help"):
             sys.stdout.write(USAGE)
             return 0
@@ -106,7 +110,7 @@ def main(argv: list[str] | None = None) -> int:
                 marked += 1
                 print(f"{path}: {_summary(counts)}")
             if style:
-                _print_style(path, cleaned)
+                _print_style(path, cleaned, style_all)
 
     line = f"{checked} checked, {marked} {'cleaned' if write else 'with marks'}"
     if skipped:
@@ -131,7 +135,7 @@ def _filter_stdin(prose: bool) -> int:
     return 0
 
 
-def _print_style(path: str, data: bytes) -> None:
+def _print_style(path: str, data: bytes, weak: bool) -> None:
     if b"\0" in data:
         return
     try:
@@ -139,4 +143,5 @@ def _print_style(path: str, data: bytes) -> None:
     except UnicodeDecodeError:
         return
     for hit in find_style(text):
-        print(f'{path}:{hit.line}: {hit.name}: "{hit.text}"')
+        if weak or not hit.weak:
+            print(f'{path}:{hit.line}: {hit.name}: "{hit.text}"')

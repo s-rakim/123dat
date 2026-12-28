@@ -8,6 +8,8 @@ from unmark.cli import main
 
 TESTDATA = Path(__file__).parents[2] / "testdata"
 CASES = json.loads((TESTDATA / "cases.json").read_text(encoding="utf-8"))
+SIGNS = json.loads((TESTDATA / "signs.json").read_text(encoding="utf-8"))
+STYLE = json.loads((TESTDATA / "style.json").read_text(encoding="utf-8"))
 IMAGES = json.loads((TESTDATA / "images" / "counts.json").read_text())
 
 
@@ -50,12 +52,18 @@ def test_extension():
 
 
 def test_style():
-    hits = find_style("We delve in.\n`delve`\n```\ndelve\n```\nIt's not a bug, it's a feature — really.\n")
-    assert [(h.line, h.name, h.text) for h in hits] == [
-        (1, "stock word", "delve"),
-        (6, "not X, it's Y", "It's not a bug, it's"),
-        (6, "em dash", "—"),
-    ]
+    for case in STYLE:
+        assert [list(hit) for hit in find_style(case["in"])] == case["hits"]
+
+
+@pytest.mark.parametrize("source", SIGNS["flagged"])
+def test_every_sign_from_the_sources_is_flagged(source):
+    assert [sign for sign in SIGNS["flagged"][source] if not find_style(sign)] == []
+
+
+@pytest.mark.parametrize("case", SIGNS["removed"], ids=lambda c: c["out"])
+def test_every_leftover_from_the_sources_is_removed(case):
+    assert clean_text(case["in"])[0] == case["out"]
 
 
 def test_cli_reports_first_and_writes_only_when_told(tmp_path, capsys):

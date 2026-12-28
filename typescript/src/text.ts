@@ -23,31 +23,51 @@ export interface StyleHit {
   line: number;
   name: string;
   text: string;
+  /** An ordinary word or mark; only a crowd of them says anything. */
+  weak: boolean;
+  /** Offset in the text. */
+  start: number;
 }
 
 interface RuleData {
   name: string;
-  pattern: string;
+  pattern?: string;
+  words?: string[];
   keep?: number;
+  until?: string;
   ignoreCase?: boolean;
+  weak?: boolean;
 }
 
 interface Rule {
   name: string;
   regex: RegExp;
   keep: number;
+  until: string;
+  weak: boolean;
+}
+
+function toRegex({ pattern, words, ignoreCase }: RuleData, flags: string): RegExp {
+  if (!words) return new RegExp(pattern!, flags + (ignoreCase ? "i" : ""));
+  const any = words.join("|").replaceAll("'", "['’]");
+  return new RegExp(`(?:^|[^A-Za-z0-9-])(${any})(?:[^A-Za-z0-9-]|$)`, flags + "i");
 }
 
 const compile = (rules: RuleData[], flags: string): Rule[] =>
   rules.map((r) => ({
     name: r.name,
-    regex: new RegExp(r.pattern, flags + (r.ignoreCase ? "i" : "")),
+    regex: toRegex(r, flags),
     keep: r.keep ?? 0,
+    until: r.until ?? "",
+    weak: r.weak ?? false,
   }));
 
 const INLINE = compile(data.inline, "dgu");
 const LINES = compile(data.lines, "u");
-const STYLE = compile(data.style, "gu");
+const STYLE = compile(data.style, "dgu");
+
+/** Why each kind of style hit is worth a look. */
+export const STYLE_NOTES: ReadonlyMap<string, string> = new Map(data.style.map((r) => [r.name, r.why]));
 
 export const PROSE_EXTENSIONS: ReadonlySet<string> = new Set(data.proseExtensions);
 
@@ -175,8 +195,8 @@ function backticks(s: string, i: number): number {
 const isBlank = (line: string) => /^[ \t\r]*$/.test(line);
 const dropCr = (line: string) => (line.endsWith("\r") ? line.slice(0, -1) : line);
 
-/** Tracks ``` fences line by line; returns true for every line that belongs to one. */
-function fenceTracker(): (body: string) => boolean {
+/** Tracks ``` fences line by line, telling the line that opens one from the rest. */
+function fenceTracker(): (body: string) => "opens" | "inside" | "" {
   let open = 0;
   return (body) => {
     const s = body.replace(/^[ \t>]+/, "");
@@ -184,13 +204,13 @@ function fenceTracker(): (body: string) => boolean {
     const rest = s.slice(ticks);
     if (open) {
       if (ticks >= open && isBlank(rest)) open = 0;
-      return true;
+      return "inside";
     }
     if (ticks >= 3 && !rest.includes("`")) {
       open = ticks;
-      return true;
+      return "opens";
     }
-    return false;
+    return "";
   };
 }
 
@@ -256,6 +276,7 @@ function cleanProse(input: Tracked, source: string, marks: Mark[]): Tracked {
   };
   let skipBlank = false;
   let tailDropped = false;
+  let until = ""; // The closing line of a block whose opening line was dropped.
   let pos = 0;
   for (const text of input.text.split("\n")) {
     const line = slice(input, pos, pos + text.length);
@@ -268,8 +289,10 @@ function cleanProse(input: Tracked, source: string, marks: Mark[]): Tracked {
       continue;
     }
     const credit = LINES.find((r) => r.regex.test(body));
-    if (credit) {
-      addMark(marks, source, credit.name, line, 0, body.length);
+    const closes = until && body.replace(/^[ \t\r]+|[ \t\r]+$/g, "") === until;
+    if (credit || closes) {
+      if (credit) addMark(marks, source, credit.name, line, 0, body.length);
+      until = credit?.until ?? "";
       tailDropped = true;
       skipBlank = lastIsBlank();
       continue;
@@ -330,18 +353,43 @@ export function cleanText(source: string, prose = true): { text: string; counts:
   return { text, counts };
 }
 
-/** List phrases that read as machine-written. Nothing is changed. */
+/** List words and habits that read as machine-written. Nothing is changed. */
 export function findStyle(text: string): StyleHit[] {
   const hits: StyleHit[] = [];
   const inFence = fenceTracker();
+  let offset = 0;
   text.split("\n").forEach((line, index) => {
-    if (inFence(dropCr(line))) return;
+    let start = offset;
+    offset += line.length + 1;
+    if (inFence(dropCr(line)) === "inside") return;
     splitCode(line).forEach((piece, i) => {
-      if (i % 2) return;
-      for (const { name, regex } of STYLE) {
-        for (const m of piece.matchAll(regex)) hits.push({ line: index + 1, name, text: m[1]! });
+      if (i % 2 === 0) {
+        for (const { from, to, rule } of styleSpans(piece)) {
+          hits.push({ line: index + 1, name: rule.name, text: piece.slice(from, to), weak: rule.weak, start: start + from });
+        }
       }
+      start += piece.length;
     });
   });
   return hits;
+}
+
+function styleSpans(piece: string): { from: number; to: number; rule: Rule }[] {
+  const found: { from: number; to: number; rule: Rule }[] = [];
+  for (const rule of STYLE) {
+    rule.regex.lastIndex = 0;
+    for (let m; (m = rule.regex.exec(piece)); ) {
+      const [from, to] = m.indices![1]!;
+      found.push({ from, to, rule });
+      rule.regex.lastIndex = to;
+    }
+  }
+  // Where hits overlap, the longest one from the earliest start says it all.
+  found.sort((a, b) => a.from - b.from || b.to - a.to);
+  let last = 0;
+  return found.filter(({ from, to }) => {
+    if (from < last) return false;
+    last = to;
+    return true;
+  });
 }

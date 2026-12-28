@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use serde::Deserialize;
-use unmark::{Counts, StyleHit, clean_bytes, clean_text, extension, find_style};
+use unmark::{Counts, clean_bytes, clean_text, extension, find_style};
 
 #[derive(Deserialize)]
 struct Case {
@@ -57,13 +57,42 @@ fn extensions() {
     assert_eq!(names.map(extension), [".md", "", ".env", ".gz", ""]);
 }
 
+#[derive(Deserialize)]
+struct StyleCase {
+    r#in: String,
+    hits: Vec<(usize, String, String, bool)>,
+}
+
 #[test]
 fn style() {
-    let hit = |line, name: &str, text: &str| StyleHit { line, name: name.into(), text: text.into() };
-    assert_eq!(
-        find_style("We delve in.\n`delve`\n```\ndelve\n```\nIt's not a bug, it's a feature — really.\n"),
-        [hit(1, "stock word", "delve"), hit(6, "not X, it's Y", "It's not a bug, it's"), hit(6, "em dash", "—")]
-    );
+    let cases: Vec<StyleCase> = serde_json::from_slice(&fs::read(testdata("style.json")).unwrap()).unwrap();
+    for case in cases {
+        let hits: Vec<_> = find_style(&case.r#in).into_iter().map(|h| (h.line, h.name, h.text, h.weak)).collect();
+        assert_eq!(hits, case.hits);
+    }
+}
+
+#[derive(Deserialize)]
+struct Leftover {
+    r#in: String,
+    out: String,
+}
+
+#[derive(Deserialize)]
+struct Signs {
+    flagged: std::collections::BTreeMap<String, Vec<String>>,
+    removed: Vec<Leftover>,
+}
+
+#[test]
+fn every_sign_from_the_sources_is_flagged_or_removed() {
+    let signs: Signs = serde_json::from_slice(&fs::read(testdata("signs.json")).unwrap()).unwrap();
+    for sign in signs.flagged.values().flatten() {
+        assert!(!find_style(sign).is_empty(), "{sign}");
+    }
+    for case in signs.removed {
+        assert_eq!(clean_text(&case.r#in, true).0, case.out);
+    }
 }
 
 #[test]

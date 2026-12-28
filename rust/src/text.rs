@@ -20,17 +20,41 @@ struct RuleFile {
 #[serde(rename_all = "camelCase")]
 struct RuleData {
     name: String,
+    #[serde(default)]
     pattern: String,
+    #[serde(default)]
+    words: Vec<String>,
     #[serde(default)]
     keep: usize,
     #[serde(default)]
+    until: String,
+    #[serde(default)]
     ignore_case: bool,
+    #[serde(default)]
+    weak: bool,
+}
+
+impl RuleData {
+    fn regex(&self) -> Regex {
+        let mut pattern = self.pattern.clone();
+        if !self.words.is_empty() {
+            let words = self.words.join("|").replace('\'', "['’]");
+            pattern = format!("(?:^|[^A-Za-z0-9-])({words})(?:[^A-Za-z0-9-]|$)");
+        }
+        RegexBuilder::new(&pattern)
+            .case_insensitive(self.ignore_case || !self.words.is_empty())
+            .size_limit(64 << 20)
+            .build()
+            .expect("patterns in rules.json compile")
+    }
 }
 
 struct Rule {
     name: String,
     regex: Regex,
     keep: usize,
+    until: String,
+    weak: bool,
 }
 
 struct Rules {
@@ -53,14 +77,7 @@ static RULES: LazyLock<Rules> = LazyLock::new(|| {
 fn compile(rules: Vec<RuleData>) -> Vec<Rule> {
     rules
         .into_iter()
-        .map(|r| Rule {
-            regex: RegexBuilder::new(&r.pattern)
-                .case_insensitive(r.ignore_case)
-                .build()
-                .expect("patterns in rules.json compile"),
-            name: r.name,
-            keep: r.keep,
-        })
+        .map(|r| Rule { regex: r.regex(), name: r.name, keep: r.keep, until: r.until, weak: r.weak })
         .collect()
 }
 
@@ -69,6 +86,8 @@ pub struct StyleHit {
     pub line: usize,
     pub name: String,
     pub text: String,
+    /// An ordinary word or mark; only a crowd of them says anything.
+    pub weak: bool,
 }
 
 const FLAG: char = '\u{1F3F4}';
@@ -281,6 +300,7 @@ fn clean_prose(text: &str, counts: &mut Counts) -> String {
     let mut fence = FenceTracker::default();
     let mut skip_blank = false;
     let mut tail_dropped = false;
+    let mut until = ""; // The closing line of a block whose opening line was dropped.
     for line in text.split('\n') {
         let body = drop_cr(line);
         if fence.contains(body) {
@@ -289,8 +309,13 @@ fn clean_prose(text: &str, counts: &mut Counts) -> String {
             out.push(line.to_owned());
             continue;
         }
-        if let Some(credit) = RULES.lines.iter().find(|r| r.regex.is_match(body)) {
-            count(counts, &credit.name);
+        let credit = RULES.lines.iter().find(|r| r.regex.is_match(body));
+        let closes = !until.is_empty() && body.trim_matches([' ', '\t', '\r']) == until;
+        if credit.is_some() || closes {
+            if let Some(credit) = credit {
+                count(counts, &credit.name);
+            }
+            until = credit.map_or("", |c| &c.until);
             tail_dropped = true;
             skip_blank = out.last().is_none_or(|l| is_blank(l));
             continue;
@@ -349,23 +374,45 @@ pub fn clean_text(text: &str, prose: bool) -> (String, Counts) {
     }
 }
 
-/// List phrases that read as machine-written. Nothing is changed.
+/// List words and habits that read as machine-written. Nothing is changed.
 pub fn find_style(text: &str) -> Vec<StyleHit> {
     let mut hits = Vec::new();
     let mut fence = FenceTracker::default();
     for (index, line) in text.split('\n').enumerate() {
-        if fence.contains(drop_cr(line)) {
+        let was_open = fence.open > 0;
+        if fence.contains(drop_cr(line)) && was_open {
             continue;
         }
         for piece in split_code(line).into_iter().step_by(2) {
-            for rule in &RULES.style {
-                hits.extend(rule.regex.captures_iter(piece).map(|m| StyleHit {
-                    line: index + 1,
-                    name: rule.name.clone(),
-                    text: m[1].to_owned(),
-                }));
-            }
+            hits.extend(style_spans(piece).into_iter().map(|(start, end, rule)| StyleHit {
+                line: index + 1,
+                name: rule.name.clone(),
+                text: piece[start..end].to_owned(),
+                weak: rule.weak,
+            }));
         }
     }
     hits
+}
+
+fn style_spans(piece: &str) -> Vec<(usize, usize, &'static Rule)> {
+    let mut found = Vec::new();
+    for rule in &RULES.style {
+        let mut pos = 0;
+        while let Some(hit) = rule.regex.captures_at(piece, pos).and_then(|m| m.get(1)) {
+            found.push((hit.start(), hit.end(), rule));
+            pos = hit.end();
+        }
+    }
+    // Where hits overlap, the longest one from the earliest start says it all.
+    found.sort_by_key(|&(start, end, _)| (start, std::cmp::Reverse(end)));
+    let mut last = 0;
+    found.retain(|&(start, end, _)| {
+        let keep = start >= last;
+        if keep {
+            last = end;
+        }
+        keep
+    });
+    found
 }

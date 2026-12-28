@@ -13,7 +13,9 @@ unless -w is given. With no path, or \"-\", cleans stdin to stdout.
 
   -w, --write   change the files in place
   --prose       treat every text file as prose, source code included
-  --style       also list phrases that read as machine-written (never changed)
+  --style       also list words and habits that read as machine-written
+                (never changed)
+  --style-all   the same, with ordinary words that only matter in numbers
   -h, --help    show this help
 
 Exit status: 0 nothing found or everything cleaned, 1 marks found, 2 error.
@@ -25,6 +27,7 @@ struct Options {
     write: bool,
     prose: bool,
     style: bool,
+    style_all: bool,
 }
 
 #[derive(Default)]
@@ -93,7 +96,9 @@ fn process(path: &str, named: bool, options: &Options, tally: &mut Tally) -> io:
     }
     if options.style {
         for hit in find_style(decode_text(&cleaned).unwrap_or_default()) {
-            writeln!(out, "{path}:{}: {}: \"{}\"", hit.line, hit.name, hit.text)?;
+            if options.style_all || !hit.weak {
+                writeln!(out, "{path}:{}: {}: \"{}\"", hit.line, hit.name, hit.text)?;
+            }
         }
     }
     Ok(())
@@ -123,6 +128,7 @@ fn run(args: Vec<String>) -> io::Result<u8> {
             "-w" | "--write" => options.write = true,
             "--prose" => options.prose = true,
             "--style" => options.style = true,
+            "--style-all" => (options.style, options.style_all) = (true, true),
             "-h" | "--help" => {
                 print!("{USAGE}");
                 return Ok(0);

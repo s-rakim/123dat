@@ -10,7 +10,9 @@ unless -w is given. With no path, or "-", cleans stdin to stdout.
 
   -w, --write   change the files in place
   --prose       treat every text file as prose, source code included
-  --style       also list phrases that read as machine-written (never changed)
+  --style       also list words and habits that read as machine-written
+                (never changed)
+  --style-all   the same, with ordinary words that only matter in numbers
   -h, --help    show this help
 
 Exit status: 0 nothing found or everything cleaned, 1 marks found, 2 error.
@@ -65,6 +67,7 @@ function main(args: string[]): number {
   let write = false;
   let prose = false;
   let style = false;
+  let styleAll = false;
   const paths: string[] = [];
   for (const [i, arg] of args.entries()) {
     if (arg === "--") {
@@ -74,6 +77,7 @@ function main(args: string[]): number {
     if (arg === "-w" || arg === "--write") write = true;
     else if (arg === "--prose") prose = true;
     else if (arg === "--style") style = true;
+    else if (arg === "--style-all") style = styleAll = true;
     else if (arg === "-h" || arg === "--help") {
       process.stdout.write(USAGE);
       return 0;
@@ -119,7 +123,7 @@ function main(args: string[]): number {
       }
       if (style) {
         for (const hit of findStyle(decodeText(result.data) ?? "")) {
-          print(`${path}:${hit.line}: ${hit.name}: "${hit.text}"`);
+          if (styleAll || !hit.weak) print(`${path}:${hit.line}: ${hit.name}: "${hit.text}"`);
         }
       }
     }

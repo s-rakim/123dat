@@ -1,0 +1,104 @@
+[
+ {
+  "in": "We delve in.\n`delve`\n```\ndelve\n```\nIt's not a bug, it's a feature — really.\n",
+  "hits": [
+   [
+    1,
+    "AI vocabulary",
+    "delve",
+    false
+   ],
+   [
+    6,
+    "not X but Y",
+    "It's not a bug, it's",
+    false
+   ],
+   [
+    6,
+    "dash",
+    "—",
+    false
+   ]
+  ]
+ },
+ {
+  "in": "A testament to its rich tapestry, often crucial.",
+  "hits": [
+   [
+    1,
+    "inflated importance",
+    "A testament to",
+    false
+   ],
+   [
+    1,
+    "inflated importance",
+    "rich tapestry",
+    false
+   ],
+   [
+    1,
+    "hedging word",
+    "often",
+    true
+   ],
+   [
+    1,
+    "AI vocabulary",
+    "crucial",
+    false
+   ]
+  ]
+ },
+ {
+  "in": "Well-delved, delves; crucial crucial",
+  "hits": [
+   [
+    1,
+    "AI vocabulary",
+    "delves",
+    false
+   ],
+   [
+    1,
+    "semicolon",
+    ";",
+    true
+   ],
+   [
+    1,
+    "AI vocabulary",
+    "crucial",
+    false
+   ],
+   [
+    1,
+    "AI vocabulary",
+    "crucial",
+    false
+   ]
+  ]
+ },
+ {
+  "in": "```markdown\n# Key Takeaways\n```\n## Key Takeaways\r\n",
+  "hits": [
+   [
+    1,
+    "wrapped in a code block",
+    "```markdown",
+    false
+   ],
+   [
+    4,
+    "stock heading",
+    "Key Takeaways",
+    false
+   ]
+  ]
+ },
+ {
+  "in": "The bridge opened in 1932. It is 503 metres long.\n",
+  "hits": []
+ }
+]

@@ -8,7 +8,7 @@ Cleans AI leftovers out of your own text and images: invisible characters, broke
 unmark notes/            # report what is there, change nothing
 unmark -w notes/         # clean the files in place
 unmark < in.md > out.md  # filter
-unmark --style essay.md  # list phrases that read as machine-written
+unmark --style essay.md  # list words and habits that read as machine-written
 ```
 
 By default it only reports, and it exits with 1 when it finds something, so it works as a CI check. `-w` overwrites files, so commit or back up first. In folders it skips hidden files, symlinks and build output such as `node_modules`.
@@ -67,7 +67,8 @@ The TypeScript version needs Node 22.18 or newer, the Python version 3.10 or new
 | `invisible` | Zero-width characters, soft hyphens, text direction marks, data hidden in tag characters or variation selectors |
 | `odd-space` | Narrow, thin and non-breaking spaces, replaced with a normal space |
 | `chatgpt-citation` | `:contentReference[oaicite:0]`, `turn0search0`, `【4†source】`, `oai_citation` links |
-| `gemini-citation`, `grok-citation`, `perplexity-citation`, `claude-tag` | `[cite: 1]`, `<grok:render>`, `[attached_file:1]`, `<antArtifact>` and similar |
+| `chatgpt-block` | The `:::writing{…}` wrapper around a pasted answer |
+| `gemini-citation`, `grok-citation`, `perplexity-citation`, `claude-tag` | `[cite: 1]`, `[span_1](start_span)`, `<grok-card>`, `[web:1]`, `<antArtifact>` and similar |
 | `tracking-link` | `utm_source=chatgpt.com` and the same for other chatbots. The rest of the link stays |
 | `ai-credit-line` | "Generated with ..." lines and `Co-Authored-By` lines that use an AI tool's address. Human co-authors stay |
 | `exif`, `xmp`, `iptc`, `c2pa`, `comment`, `text-chunk`, `timestamp`, `app-data`, `trailing-data`, `svg-metadata` | Metadata in PNG, JPEG, WebP and SVG |
@@ -84,7 +85,7 @@ Pixels are never touched or re-compressed. All metadata goes, including camera d
 
 - **Watermarks in the word choice**, such as the ones OpenAI and Anthropic put in generated text. There is no character to delete; the pattern is the wording itself.
 - **Watermarks in the pixels or sound**, such as SynthID.
-- **Style.** `--style` points at phrases, and rewriting them is up to you.
+- **Style.** `--style` points at words and habits, and rewriting them is up to you. `--style-all` adds ordinary words that only stand out in large numbers. [SIGNS.md](SIGNS.md) lists every sign, where it comes from, and the ones only a reader can catch.
 
 Those first two exist so that people can tell what was generated, and this tool does not try to defeat them. A clean report means no leftovers were found. It does not mean a file will pass as human-made, and it does not change any duty you have to disclose AI use.
 
@@ -125,7 +126,7 @@ let (text, counts) = unmark::clean_text("Blue :contentReference[oaicite:0]{index
 
 ## Add a rule
 
-Patterns live in `rules.json`. Add yours there, add an example to `testdata/cases.json`, and run:
+Patterns live in `rules.json`: `inline` and `lines` are removed, `style` is only pointed out. For a new word, add it to a `words` list. Add an example to `testdata/cases.json` or `testdata/signs.json`, and run:
 
 ```bash
 python3 scripts/check.py
