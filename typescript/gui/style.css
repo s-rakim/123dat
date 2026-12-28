@@ -18,7 +18,7 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; background: var(--desk); color: var(--ink); font: 0.9375rem/1.5 var(--ui); }
+body { display: flex; flex-direction: column; height: 100dvh; margin: 0; background: var(--desk); color: var(--ink); font: 0.9375rem/1.5 var(--ui); }
 h1, h2, p, ul { margin: 0; padding: 0; }
 ul { list-style: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -33,7 +33,7 @@ header p { color: var(--ink-soft); font-size: 0.875rem; }
 .modes :checked + span { background: var(--pencil); color: var(--on-pencil); }
 .modes :focus-visible + span { outline: 2px solid var(--pencil); outline-offset: 3px; }
 
-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem) minmax(0, 1fr); gap: 0.75rem; padding: 0 1.25rem 1.25rem; height: calc(100dvh - 4rem); min-height: 28rem; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem) minmax(0, 1fr); gap: 0.75rem; padding: 0 1.25rem 1.25rem; flex: 1; min-height: 28rem; }
 main[data-mode="text"] .only-images, main[data-mode="images"] .only-text { display: none; }
 section { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--radius); }
 .found { background: none; border-color: transparent; }
@@ -53,7 +53,7 @@ button { font: inherit; font-weight: 600; min-height: 2.5rem; padding: 0.25rem 0
 
 /* The textarea sits on a copy of its own text; the copy carries the highlights. */
 .editor { position: relative; flex: 1; min-height: 0; }
-textarea, .backdrop { margin: 0; padding: 0.5rem 1rem 1rem; border: 0; font: 0.9375rem/1.7 var(--text); font-kerning: none; font-variant-ligatures: none; tab-size: 4; white-space: pre-wrap; overflow-wrap: break-word; overflow-y: scroll; scrollbar-width: thin; }
+textarea, .backdrop { margin: 0; padding: 0.5rem 1rem 1rem; border: 0; font: 0.9375rem/1.7 var(--text); font-kerning: none; font-variant-ligatures: none; tab-size: 4; white-space: pre-wrap; overflow-wrap: break-word; overflow-y: auto; scrollbar-gutter: stable; scrollbar-width: thin; }
 textarea { display: block; width: 100%; flex: 1; min-height: 0; resize: none; color: inherit; background: none; border-radius: var(--radius); }
 textarea:focus-visible { outline-offset: -2px; }
 textarea::placeholder { color: var(--ink-soft); opacity: 1; }
@@ -112,7 +112,8 @@ h3 span { font-variant-numeric: tabular-nums; }
 .dragging::after { content: "Drop to open"; position: fixed; inset: 0.75rem; display: grid; place-items: center; font-size: 1.25rem; font-weight: 700; color: var(--pencil); background: color-mix(in oklab, var(--pencil-wash), transparent 12%); border: 2px dashed var(--pencil); border-radius: var(--radius); }
 
 @media (max-width: 60rem) {
-  main { grid-template-columns: minmax(0, 1fr); height: auto; }
+  body { height: auto; min-height: 100dvh; }
+  main { grid-template-columns: minmax(0, 1fr); flex: none; }
   .editor, .only-text > textarea { min-height: 15rem; flex: none; }
   textarea, .backdrop { font-size: 1rem; }
   .pictures, .scroll { overflow: visible; }

@@ -22,6 +22,7 @@ const output = () => page.locator("#result").inputValue();
 const found = () => page.locator("#found").innerText();
 
 await page.goto(new URL("../dist/unmark.html", import.meta.url).href);
+assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), "the page itself must not scroll");
 await shot("gui-1-empty");
 
 // Text: the example is cleaned, listed and highlighted.

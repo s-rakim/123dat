@@ -48,14 +48,25 @@ fn open_window(event_loop: &EventLoop<()>) -> Result<Window, Box<dyn Error>> {
         .with_min_inner_size(LogicalSize::new(360.0, 480.0));
     #[cfg(windows)]
     let builder = {
-        use tao::platform::windows::IconExtWindows;
-        builder.with_window_icon(tao::window::Icon::from_resource(1, None).ok())
+        use tao::dpi::PhysicalSize;
+        use tao::platform::windows::{IconExtWindows, WindowBuilderExtWindows};
+        use tao::window::Icon;
+        builder
+            .with_window_icon(Icon::from_resource(1, None).ok())
+            .with_taskbar_icon(Icon::from_resource(1, Some(PhysicalSize::new(64, 64))).ok())
     };
     Ok(builder.build(event_loop)?)
 }
 
 fn show_page(window: &Window, context: &mut WebContext) -> wry::Result<WebView> {
-    WebViewBuilder::new_with_web_context(context)
+    let builder = WebViewBuilder::new_with_web_context(context);
+    #[cfg(windows)]
+    let builder = match env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS") {
+        // The engine's own variable, used by debuggers and tests. wry would override it.
+        Ok(extra) => wry::WebViewBuilderExtWindows::with_additional_browser_args(builder, extra),
+        Err(_) => builder,
+    };
+    builder
         // Served from an address of its own, because the clipboard is off limits to loose HTML.
         .with_custom_protocol("unmark".into(), |_, _| {
             Response::builder()
