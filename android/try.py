@@ -98,8 +98,14 @@ tap("Try an example")
 find("Invisible characters", scroll=True)
 print("apk: example text cleaned and listed")
 screenshot("app-2-detected")
-tap("Copy clean text", scroll=True)
-find("Copied", seconds=15)
+for _ in range(4):
+    tap("Copy clean text", scroll=True)
+    # The button says so for two seconds only, so one look is all there is time for.
+    if any(label == "Copied" for label, _ in on_screen()):
+        break
+else:
+    screenshot("failed")
+    raise SystemExit("the copy button never said that it copied")
 print("apk: clean text copied")
 screenshot("app-3-output")
 
