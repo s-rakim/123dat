@@ -42,6 +42,12 @@ Neither needs installing. They are not signed, so Windows may warn you the first
 
 To build the app yourself, run `npm install` in `typescript`, then `cargo build --release` in `desktop`.
 
+## Android app
+
+`unmark.apk` is the same page as an app, for Android 10 and newer. Get it from the newest run of **Android apk** under **Actions** (`unmark-android`), open it on the phone, and allow the install when Android asks. Clean photos are saved to `Pictures/unmark`.
+
+Each build is signed with a new throwaway key, so uninstall the old version before you install a newer one. To keep one key for good, run `android/build.sh` with `KEYSTORE` and `KEYSTORE_PASSWORD` set to your own.
+
 ## Install
 
 Pick one.
