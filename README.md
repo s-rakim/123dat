@@ -2,6 +2,17 @@
 
 Cleans AI leftovers out of your own text and images: invisible characters, broken citation codes, tracking links, credit lines and file metadata. The same tool in Python, TypeScript and Rust, with the same commands and the same results.
 
+## Download
+
+| For | File |
+| --- | --- |
+| Windows | [unmark-gui.exe](https://github.com/s-rakim/123dat/releases/latest/download/unmark-gui.exe) |
+| Android 10 and newer | [unmark.apk](https://github.com/s-rakim/123dat/releases/latest/download/unmark.apk) |
+| Any browser | [unmark.html](https://github.com/s-rakim/123dat/releases/latest/download/unmark.html), save it and open it |
+| Windows command line | [unmark.exe](https://github.com/s-rakim/123dat/releases/latest/download/unmark.exe) |
+
+All versions are on the [releases page](https://github.com/s-rakim/123dat/releases). On Mac and Linux, use the web page, or [install](#install) the command-line tool.
+
 ## Use it
 
 ```bash
@@ -15,7 +26,7 @@ By default it only reports, and it exits with 1 when it finds something, so it w
 
 ## Use it in a browser
 
-Build the page once, then open `typescript/dist/unmark.html` by double-clicking it. It is a single file and works offline.
+Open [unmark.html](#download) by double-clicking it. It is a single file and works offline. To build it yourself, run this and look in `typescript/dist`:
 
 ```bash
 cd typescript && npm install
@@ -33,18 +44,16 @@ The check sends your text to Google. On a free key, Google may use it to improve
 
 ## Windows app
 
-GitHub builds two programs after every push. Open the newest run of **Windows exe** under **Actions** and download `unmark-windows`:
-
-- `unmark-gui.exe` is the page above in its own window.
-- `unmark.exe` is the command-line tool.
+- [unmark-gui.exe](#download) is the page above in its own window.
+- [unmark.exe](#download) is the command-line tool.
 
 Neither needs installing. They are not signed, so Windows may warn you the first time: choose **More info**, then **Run anyway**.
 
-To build the app yourself, run `npm install` in `typescript`, then `cargo build --release` in `desktop`.
+GitHub also builds both after every push, under **Actions**. To build the app yourself, run `npm install` in `typescript`, then `cargo build --release` in `desktop`.
 
 ## Android app
 
-`unmark.apk` is the same page as an app, for Android 10 and newer. Get it from the newest run of **Android apk** under **Actions** (`unmark-android`), open it on the phone, and allow the install when Android asks. Clean photos are saved to `Pictures/unmark`.
+[unmark.apk](#download) is the same page as an app, for Android 10 and newer. Open it on the phone and allow the install when Android asks. Clean photos are saved to `Pictures/unmark`.
 
 Each build is signed with a new throwaway key, so uninstall the old version before you install a newer one. To keep one key for good, run `android/build.sh` with `KEYSTORE` and `KEYSTORE_PASSWORD` set to your own.
 
