@@ -1,6 +1,5 @@
 /** Metadata removal for PNG, JPEG, WebP and SVG. Pixel data is copied through untouched. */
 
-import { crc32 } from "node:zlib";
 import type { Counts } from "./text.ts";
 
 export type ImageKind = "png" | "jpeg" | "webp";
@@ -8,8 +7,8 @@ export type ImageKind = "png" | "jpeg" | "webp";
 /** The file does not parse as the format it claims to be. */
 export class MalformedImage extends Error {}
 
-const PNG_MAGIC = Buffer.from("\x89PNG\r\n\x1a\n", "latin1");
-const EXIF_PREFIX = Buffer.from("Exif\0\0", "latin1");
+const PNG_MAGIC = "\x89PNG\r\n\x1a\n";
+const EXIF_PREFIX = "Exif\0\0";
 const PNG_DROP: Record<string, string> = {
   tEXt: "text-chunk",
   zTXt: "text-chunk",
@@ -18,30 +17,55 @@ const PNG_DROP: Record<string, string> = {
 };
 const WEBP_DROP: Record<string, string> = { "XMP ": "xmp", C2PA: "c2pa" };
 
-const startsWith = (data: Buffer, prefix: string) => data.toString("latin1", 0, prefix.length) === prefix;
+const NOTHING = new Uint8Array(0);
+
+const latin1 = (data: Uint8Array, start: number, end: number) => String.fromCharCode(...data.subarray(start, end));
+const bytes = (text: string) => Uint8Array.from(text, (ch) => ch.charCodeAt(0));
+const startsWith = (data: Uint8Array, prefix: string) => latin1(data, 0, prefix.length) === prefix;
+const view = (data: Uint8Array) => new DataView(data.buffer, data.byteOffset, data.byteLength);
+
+function concat(parts: Uint8Array[]): Uint8Array {
+  const out = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
+  let pos = 0;
+  for (const part of parts) {
+    out.set(part, pos);
+    pos += part.length;
+  }
+  return out;
+}
+
+function crc32(data: Uint8Array): number {
+  let crc = ~0;
+  for (const byte of data) {
+    crc ^= byte;
+    for (let k = 0; k < 8; k++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+  }
+  return ~crc >>> 0;
+}
+
 const count = (counts: Counts, name: string) => {
   counts[name] = (counts[name] ?? 0) + 1;
 };
 
-export function sniff(data: Buffer): ImageKind | null {
-  if (data.subarray(0, 8).equals(PNG_MAGIC)) return "png";
+export function sniff(data: Uint8Array): ImageKind | null {
+  if (startsWith(data, PNG_MAGIC)) return "png";
   if (startsWith(data, "\xff\xd8\xff")) return "jpeg";
-  if (startsWith(data, "RIFF") && data.toString("latin1", 8, 12) === "WEBP") return "webp";
+  if (startsWith(data, "RIFF") && latin1(data, 8, 12) === "WEBP") return "webp";
   return null;
 }
 
-export function cleanImage(data: Buffer, kind: ImageKind): { data: Buffer; counts: Counts } {
+export function cleanImage(data: Uint8Array, kind: ImageKind): { data: Uint8Array; counts: Counts } {
   const counts: Counts = {};
   const cleaner = { png: cleanPng, jpeg: cleanJpeg, webp: cleanWebp }[kind];
   return { data: cleaner(data, counts), counts };
 }
 
 /** Read the rotation flag from an EXIF block; 1 (upright) if absent or unreadable. */
-function orientation(tiff: Buffer): number {
+function orientation(tiff: Uint8Array): number {
   const little = startsWith(tiff, "II*\0");
   if (tiff.length < 8 || !(little || startsWith(tiff, "MM\0*"))) return 1;
-  const u16 = (at: number) => (little ? tiff.readUInt16LE(at) : tiff.readUInt16BE(at));
-  const ifd = little ? tiff.readUInt32LE(4) : tiff.readUInt32BE(4);
+  const u16 = (at: number) => view(tiff).getUint16(at, little);
+  const ifd = view(tiff).getUint32(4, little);
   if (ifd + 2 > tiff.length) return 1;
   for (let n = 0; n < u16(ifd); n++) {
     const entry = ifd + 2 + 12 * n;
@@ -55,35 +79,34 @@ function orientation(tiff: Buffer): number {
 }
 
 /** Reduce EXIF to its rotation flag, without which photos would display sideways. */
-function stripExif(tiff: Buffer, counts: Counts): Buffer {
+function stripExif(tiff: Uint8Array, counts: Counts): Uint8Array {
   const value = orientation(tiff);
   const kept =
     value === 1
-      ? Buffer.alloc(0)
-      : Buffer.from([
+      ? NOTHING
+      : Uint8Array.from([
           0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, value, 0, 0, 0, 0, 0, 0,
         ]);
-  if (!tiff.equals(kept)) count(counts, "exif");
+  if (tiff.length !== kept.length || tiff.some((byte, i) => byte !== kept[i])) count(counts, "exif");
   return kept;
 }
 
-function pngChunk(kind: string, body: Buffer): Buffer {
-  const typed = Buffer.concat([Buffer.from(kind, "latin1"), body]);
-  const out = Buffer.alloc(typed.length + 8);
-  out.writeUInt32BE(body.length, 0);
-  typed.copy(out, 4);
-  out.writeUInt32BE(crc32(typed), typed.length + 4);
+function pngChunk(kind: string, body: Uint8Array): Uint8Array {
+  const typed = concat([bytes(kind), body]);
+  const out = concat([new Uint8Array(4), typed, new Uint8Array(4)]);
+  view(out).setUint32(0, body.length);
+  view(out).setUint32(typed.length + 4, crc32(typed));
   return out;
 }
 
-function cleanPng(data: Buffer, counts: Counts): Buffer {
-  const out: Buffer[] = [PNG_MAGIC];
+function cleanPng(data: Uint8Array, counts: Counts): Uint8Array {
+  const out: Uint8Array[] = [bytes(PNG_MAGIC)];
   let pos = PNG_MAGIC.length;
   for (let kind = ""; kind !== "IEND"; ) {
     if (pos + 12 > data.length) throw new MalformedImage("malformed PNG");
-    const end = pos + 12 + data.readUInt32BE(pos);
+    const end = pos + 12 + view(data).getUint32(pos);
     if (end > data.length) throw new MalformedImage("malformed PNG");
-    kind = data.toString("latin1", pos + 4, pos + 8);
+    kind = latin1(data, pos + 4, pos + 8);
     const body = data.subarray(pos + 8, end - 4);
     const reason = Object.hasOwn(PNG_DROP, kind) ? PNG_DROP[kind]! : null;
     if (reason) {
@@ -99,10 +122,10 @@ function cleanPng(data: Buffer, counts: Counts): Buffer {
     pos = end;
   }
   if (pos < data.length) count(counts, "trailing-data");
-  return Buffer.concat(out);
+  return concat(out);
 }
 
-function jpegDropReason(marker: number, body: Buffer): string | null {
+function jpegDropReason(marker: number, body: Uint8Array): string | null {
   if (marker === 0xfe) return "comment";
   if (marker < 0xe0 || marker > 0xef) return null;
   if (marker === 0xe0 && (startsWith(body, "JFIF\0") || startsWith(body, "JFXX\0"))) return null;
@@ -119,8 +142,8 @@ function jpegDropReason(marker: number, body: Buffer): string | null {
   return "app-data";
 }
 
-function cleanJpeg(data: Buffer, counts: Counts): Buffer {
-  const out: Buffer[] = [data.subarray(0, 2)];
+function cleanJpeg(data: Uint8Array, counts: Counts): Uint8Array {
+  const out: Uint8Array[] = [data.subarray(0, 2)];
   let pos = 2;
   for (;;) {
     const start = pos;
@@ -137,13 +160,13 @@ function cleanJpeg(data: Buffer, counts: Counts): Buffer {
       continue;
     }
     if (pos + 2 > data.length) throw new MalformedImage("malformed JPEG");
-    const end = pos + data.readUInt16BE(pos);
+    const end = pos + view(data).getUint16(pos);
     if (end < pos + 2 || end > data.length) throw new MalformedImage("malformed JPEG");
     const body = data.subarray(pos + 2, end);
     pos = end;
-    if (marker === 0xe1 && startsWith(body, "Exif\0\0")) {
+    if (marker === 0xe1 && startsWith(body, EXIF_PREFIX)) {
       const kept = stripExif(body.subarray(6), counts);
-      if (kept.length) out.push(Buffer.from([0xff, 0xe1, 0, kept.length + 8]), EXIF_PREFIX, kept);
+      if (kept.length) out.push(Uint8Array.of(0xff, 0xe1, 0, kept.length + 8), bytes(EXIF_PREFIX), kept);
       continue;
     }
     const reason = jpegDropReason(marker, body);
@@ -155,11 +178,11 @@ function cleanJpeg(data: Buffer, counts: Counts): Buffer {
     out.push(data.subarray(start, pos));
   }
   if (pos < data.length) count(counts, "trailing-data");
-  return Buffer.concat(out);
+  return concat(out);
 }
 
 /** Skip compressed image data; stops at the next real marker. */
-function scanEnd(data: Buffer, pos: number): number {
+function scanEnd(data: Uint8Array, pos: number): number {
   for (; pos + 1 < data.length; pos++) {
     const next = data[pos + 1]!;
     if (data[pos] === 0xff && next !== 0x00 && next !== 0xff && !(next >= 0xd0 && next <= 0xd7)) return pos;
@@ -167,22 +190,22 @@ function scanEnd(data: Buffer, pos: number): number {
   throw new MalformedImage("malformed JPEG");
 }
 
-function cleanWebp(data: Buffer, counts: Counts): Buffer {
-  const total = 8 + data.readUInt32LE(4);
+function cleanWebp(data: Uint8Array, counts: Counts): Uint8Array {
+  const total = 8 + view(data).getUint32(4, true);
   if (total < 12 || total > data.length) throw new MalformedImage("malformed WebP");
-  const chunks: { kind: string; body: Buffer }[] = [];
+  const chunks: { kind: string; body: Uint8Array }[] = [];
   let keptExif = false;
   for (let pos = 12; pos < total; ) {
     if (pos + 8 > total) throw new MalformedImage("malformed WebP");
-    const length = data.readUInt32LE(pos + 4);
+    const length = view(data).getUint32(pos + 4, true);
     if (pos + 8 + length > total) throw new MalformedImage("malformed WebP");
-    const kind = data.toString("latin1", pos, pos + 4);
+    const kind = latin1(data, pos, pos + 4);
     const body = data.subarray(pos + 8, pos + 8 + length);
     pos += 8 + length + (length % 2);
     if (Object.hasOwn(WEBP_DROP, kind)) {
       count(counts, WEBP_DROP[kind]!);
     } else if (kind === "EXIF") {
-      const kept = stripExif(startsWith(body, "Exif\0\0") ? body.subarray(6) : body, counts);
+      const kept = stripExif(startsWith(body, EXIF_PREFIX) ? body.subarray(6) : body, counts);
       if (kept.length) {
         keptExif = true;
         chunks.push({ kind, body: kept });
@@ -191,22 +214,21 @@ function cleanWebp(data: Buffer, counts: Counts): Buffer {
       chunks.push({ kind, body });
     }
   }
-  const out: Buffer[] = [];
+  const out: Uint8Array[] = [];
   for (let { kind, body } of chunks) {
     if (kind === "VP8X" && body.length) {
-      body = Buffer.from(body);
+      body = Uint8Array.from(body); // Not slice(): on a Node Buffer that shares memory.
       body[0] = (body[0]! & ~0x0c) | (keptExif ? 0x08 : 0);
     }
-    const head = Buffer.alloc(8);
-    head.write(kind, 0, "latin1");
-    head.writeUInt32LE(body.length, 4);
-    out.push(head, body, Buffer.alloc(body.length % 2));
+    const head = bytes(kind + "\0\0\0\0");
+    view(head).setUint32(4, body.length, true);
+    out.push(head, body, new Uint8Array(body.length % 2));
   }
   if (total < data.length) count(counts, "trailing-data");
-  const content = Buffer.concat(out);
-  const riff = Buffer.from("RIFF\0\0\0\0WEBP", "latin1");
-  riff.writeUInt32LE(content.length + 4, 4);
-  return Buffer.concat([riff, content]);
+  const content = concat(out);
+  const riff = bytes("RIFF\0\0\0\0WEBP");
+  view(riff).setUint32(4, content.length + 4, true);
+  return concat([riff, content]);
 }
 
 /** Remove <metadata> elements, which is where editors and C2PA put provenance data. */

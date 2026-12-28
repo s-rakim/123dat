@@ -13,6 +13,24 @@ unmark --style essay.md  # list phrases that read as machine-written
 
 By default it only reports, and it exits with 1 when it finds something, so it works as a CI check. `-w` overwrites files, so commit or back up first. In folders it skips hidden files, symlinks and build output such as `node_modules`.
 
+## Use it in a browser
+
+Build the page once, then open `typescript/dist/unmark.html` by double-clicking it. It is a single file and works offline.
+
+```bash
+cd typescript && npm install
+```
+
+Paste text or drop images on the left. The middle lists what was found; click an entry to see it in your text. The clean version is on the right, ready to copy or save.
+
+**Check with Gemini** is optional and needs your own [Gemini API key](https://aistudio.google.com/apikey). Gemini reads the clean text and points out grammar and logic errors. It cannot rewrite anything:
+
+- A note counts only if it quotes your text word for word. Anything else is thrown away.
+- A grammar fix must be about as short as the passage it corrects, and goes in only when you press **Use fix**.
+- Logic errors are pointed out without a fix.
+
+The check sends your text to Google. On a free key, Google may use it to improve its products and people may read it. Without the check, nothing leaves the page.
+
 ## Install
 
 Pick one.
@@ -103,5 +121,7 @@ python3 scripts/check.py
 ```
 
 That copies the rules into the three packages, runs all the tests, and compares the three programs on 6,000 random files. It needs `pytest`, Node and Cargo.
+
+GitHub runs the same checks on Linux, macOS and Windows after every push, uses the page in Chrome, and keeps the screenshots with each run under **Actions**.
 
 Patterns have to mean the same in three regex engines, so avoid `\b`, `\w`, `\d`, `\s`, `.`, lookaheads and lookbehinds. `keep` is the number of the group to leave in place of the match.

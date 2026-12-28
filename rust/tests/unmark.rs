@@ -77,7 +77,7 @@ fn cli_reports_first_and_writes_only_when_told() {
 
     let report = cli(&[dir]);
     assert_eq!(report.status.code(), Some(1));
-    assert_eq!(String::from_utf8(report.stdout).unwrap(), format!("{}: 1 gemini-citation\n", note.display()));
+    assert_eq!(String::from_utf8(report.stdout).unwrap(), format!("{dir}/note.md: 1 gemini-citation\n"));
     assert_eq!(fs::read_to_string(&note).unwrap(), "Hi [cite: 1]\n");
     assert_eq!(cli(&["-w", dir]).status.code(), Some(0));
     assert_eq!(fs::read_to_string(&note).unwrap(), "Hi\n");

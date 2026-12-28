@@ -63,7 +63,7 @@ def test_cli_reports_first_and_writes_only_when_told(tmp_path, capsys):
     note.write_text("Hi [cite: 1]\n")
     assert main([str(tmp_path)]) == 1
     assert note.read_text() == "Hi [cite: 1]\n"
-    assert capsys.readouterr().out == f"{note}: 1 gemini-citation\n"
+    assert capsys.readouterr().out == f"{tmp_path}/note.md: 1 gemini-citation\n"
     assert main(["-w", str(tmp_path)]) == 0
     assert note.read_text() == "Hi\n"
     assert main([str(tmp_path)]) == 0

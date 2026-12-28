@@ -4,7 +4,7 @@ import { cleanImage, cleanSvg, sniff } from "./images.ts";
 import { cleanText, PROSE_EXTENSIONS, type Counts } from "./text.ts";
 
 export { MalformedImage } from "./images.ts";
-export { cleanText, findStyle, type Counts, type StyleHit } from "./text.ts";
+export { cleanText, findStyle, inspectText, type Counts, type Mark, type StyleHit } from "./text.ts";
 
 /** Lowercased extension with its dot. Dotfiles count as all extension: ".env" -> ".env". */
 export function extension(name: string): string {
@@ -29,8 +29,7 @@ export function decodeText(data: Uint8Array): string | null {
  * The name decides whether text counts as prose; pass prose = true to force it.
  * Throws MalformedImage for a damaged image.
  */
-export function cleanBytes(input: Uint8Array, name = "", prose = false): { data: Buffer; counts: Counts } | null {
-  const data = Buffer.from(input.buffer, input.byteOffset, input.byteLength);
+export function cleanBytes(data: Uint8Array, name = "", prose = false): { data: Uint8Array; counts: Counts } | null {
   const kind = sniff(data);
   if (kind) return cleanImage(data, kind);
   let text = decodeText(data);
@@ -40,5 +39,5 @@ export function cleanBytes(input: Uint8Array, name = "", prose = false): { data:
   if (ext === ".svg") ({ text, removed } = cleanSvg(text));
   const result = cleanText(text, prose || PROSE_EXTENSIONS.has(ext));
   if (removed) result.counts["svg-metadata"] = removed;
-  return { data: Buffer.from(result.text, "utf-8"), counts: result.counts };
+  return { data: new TextEncoder().encode(result.text), counts: result.counts };
 }

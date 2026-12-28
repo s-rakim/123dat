@@ -4,6 +4,21 @@ import data from "./rules.json" with { type: "json" };
 
 export type Counts = Record<string, number>;
 
+/** One thing that was removed, located in the text as it was given. */
+export interface Mark {
+  name: string;
+  /** The original text of the mark, including any part of it that was kept. */
+  text: string;
+  /** The [start, end) offsets that were removed. */
+  ranges: [number, number][];
+}
+
+/** Text plus, for each of its UTF-16 units, the offset it had in the original. */
+interface Tracked {
+  text: string;
+  at: number[];
+}
+
 export interface StyleHit {
   line: number;
   name: string;
@@ -30,7 +45,7 @@ const compile = (rules: RuleData[], flags: string): Rule[] =>
     keep: r.keep ?? 0,
   }));
 
-const INLINE = compile(data.inline, "gu");
+const INLINE = compile(data.inline, "dgu");
 const LINES = compile(data.lines, "u");
 const STYLE = compile(data.style, "gu");
 
@@ -103,33 +118,52 @@ function flagEnd(cps: number[], start: number): number {
   return letters >= 3 && letters <= 6 && cps[i] === 0xe007f ? i + 1 : 0;
 }
 
-const count = (counts: Counts, name: string, n = 1) => {
-  counts[name] = (counts[name] ?? 0) + n;
-};
+const slice = (t: Tracked, start: number, end?: number): Tracked => ({
+  text: t.text.slice(start, end),
+  at: t.at.slice(start, end),
+});
 
-function cleanCharacters(text: string, counts: Counts): string {
-  const cps = Array.from(text, (ch) => ch.codePointAt(0)!);
+/** Notes that t.text[start, end) is going away, except for the part from keepStart to keepEnd. */
+function addMark(marks: Mark[], source: string, name: string, t: Tracked, start: number, end: number, keep?: [number, number]) {
+  const [keepStart, keepEnd] = keep ?? [end, end];
+  const original = (from: number, to: number): [number, number] => [t.at[from]!, t.at[to - 1]! + 1];
+  const [first, last] = original(start, end);
+  const ranges: [number, number][] = [];
+  if (keepStart > start) ranges.push(original(start, keepStart));
+  if (end > keepEnd) ranges.push(original(keepEnd, end));
+  marks.push({ name, text: source.slice(first, last), ranges });
+}
+
+function cleanCharacters(input: Tracked, source: string, marks: Mark[]): Tracked {
+  if (/^[\x00-\x7f]*$/.test(input.text)) return input;
+  const cps = Array.from(input.text, (ch) => ch.codePointAt(0)!);
   const rtl = cps.some(isRtl);
   const out: number[] = [];
+  const at: number[] = [];
+  let unit = 0;
+  const keep = (c: number, width: number) => {
+    out.push(c);
+    for (let k = 0; k < width; k++) at.push(input.at[unit + k]!);
+  };
+  let flag = 0;
   for (let i = 0; i < cps.length; i++) {
     const c = cps[i]!;
+    const width = c > 0xffff ? 2 : 1;
     const following = cps[i + 1] ?? 0;
-    const end = c === FLAG ? flagEnd(cps, i) : 0;
-    if (end) {
-      out.push(...cps.slice(i, end));
-      i = end - 1;
-    } else if (c === BOM && i === 0) {
-      out.push(c);
+    if (c === FLAG) flag = flagEnd(cps, i);
+    if (i < flag || c < 0x80 || (c === BOM && i === 0)) {
+      keep(c, width);
     } else if (isHidden(c, out, following, rtl)) {
-      count(counts, "invisible");
+      addMark(marks, source, "invisible", input, unit, unit + width);
     } else if (isOddSpace(c, out, following)) {
-      count(counts, "odd-space");
-      out.push(0x20);
+      addMark(marks, source, "odd-space", input, unit, unit + width);
+      keep(0x20, width);
     } else {
-      out.push(c);
+      keep(c, width);
     }
+    unit += width;
   }
-  return out.map((c) => String.fromCodePoint(c)).join("");
+  return { text: out.map((c) => String.fromCodePoint(c)).join(""), at };
 }
 
 function backticks(s: string, i: number): number {
@@ -188,37 +222,56 @@ function splitCode(line: string): string[] {
   return pieces;
 }
 
-function trimBlank(lines: string[]): void {
-  while (lines.length && isBlank(lines.at(-1)!)) lines.pop();
-}
-
-function applyInline(piece: string, counts: Counts): string {
+function applyInline(piece: Tracked, source: string, marks: Mark[]): Tracked {
   for (const { name, regex, keep } of INLINE) {
-    piece = piece.replace(regex, (...m) => {
-      count(counts, name);
-      return keep ? ((m[keep] as string | undefined) ?? "") : "";
-    });
+    const next: Tracked = { text: "", at: [] };
+    let pos = 0;
+    const take = (start: number, end: number) => {
+      next.text += piece.text.slice(start, end);
+      for (let k = start; k < end; k++) next.at.push(piece.at[k]!);
+    };
+    for (const m of piece.text.matchAll(regex)) {
+      const end = m.index + m[0].length;
+      const kept = keep ? m.indices?.[keep] : undefined;
+      addMark(marks, source, name, piece, m.index, end, kept);
+      take(pos, m.index);
+      if (kept) take(...kept);
+      pos = end;
+    }
+    if (pos) {
+      take(pos, piece.text.length);
+      piece = next;
+    }
   }
   return piece;
 }
 
-function cleanProse(text: string, counts: Counts): string {
-  const out: string[] = [];
+function cleanProse(input: Tracked, source: string, marks: Mark[]): Tracked {
+  /** Finished lines, each with the original offset of the newline after it. */
+  const out: (Tracked & { newline: number })[] = [];
   const inFence = fenceTracker();
+  const lastIsBlank = () => !out.length || isBlank(out.at(-1)!.text);
+  const trimBlank = () => {
+    while (out.length && isBlank(out.at(-1)!.text)) out.pop();
+  };
   let skipBlank = false;
   let tailDropped = false;
-  for (const line of text.split("\n")) {
-    const body = dropCr(line);
+  let pos = 0;
+  for (const text of input.text.split("\n")) {
+    const line = slice(input, pos, pos + text.length);
+    const newline = input.at[pos + text.length] ?? -1;
+    pos += text.length + 1;
+    const body = dropCr(text);
     if (inFence(body)) {
       skipBlank = tailDropped = false;
-      out.push(line);
+      out.push({ ...line, newline });
       continue;
     }
     const credit = LINES.find((r) => r.regex.test(body));
     if (credit) {
-      count(counts, credit.name);
+      addMark(marks, source, credit.name, line, 0, body.length);
       tailDropped = true;
-      skipBlank = !out.length || isBlank(out.at(-1)!);
+      skipBlank = lastIsBlank();
       continue;
     }
     if (isBlank(body)) {
@@ -226,36 +279,54 @@ function cleanProse(text: string, counts: Counts): string {
     } else {
       skipBlank = tailDropped = false;
     }
-    out.push(splitCode(line).map((piece, i) => (i % 2 ? piece : applyInline(piece, counts))).join(""));
+    let start = 0;
+    const pieces = splitCode(text).map((piece, i) => {
+      const part = slice(line, start, (start += piece.length));
+      return i % 2 ? part : applyInline(part, source, marks);
+    });
+    out.push({ text: pieces.map((p) => p.text).join(""), at: pieces.flatMap((p) => p.at), newline });
   }
 
   if (tailDropped) {
-    trimBlank(out);
+    trimBlank();
     // A footer's divider goes with it; a "---" heading underline stays.
-    if (out.length && dropCr(out.at(-1)!) === "---" && (out.length === 1 || isBlank(out.at(-2)!))) {
+    if (out.length && dropCr(out.at(-1)!.text) === "---" && (out.length === 1 || isBlank(out.at(-2)!.text))) {
       out.pop();
-      trimBlank(out);
+      trimBlank();
     }
-    if (out.length && text.endsWith("\n")) out.push("");
+    if (out.length && input.text.endsWith("\n")) out.push({ text: "", at: [], newline: -1 });
   }
-  return out.join("\n");
+  const at: number[] = [];
+  out.forEach((line, i) => {
+    for (const offset of line.at) at.push(offset);
+    if (i < out.length - 1) at.push(line.newline);
+  });
+  return { text: out.map((line) => line.text).join("\n"), at };
 }
 
 /**
- * Return the cleaned text and how many of each mark were removed.
+ * Clean text and say where every mark was.
  *
  * With prose = false only invisible characters and odd spaces are touched,
  * which is what you want for source code.
  */
-export function cleanText(text: string, prose = true): { text: string; counts: Counts } {
-  const counts: Counts = {};
-  const total = () => Object.values(counts).reduce((a, b) => a + b, 0);
+export function inspectText(source: string, prose = true): { text: string; marks: Mark[] } {
+  const marks: Mark[] = [];
+  let current: Tracked = { text: source, at: Array.from({ length: source.length }, (_, i) => i) };
   // Removing one mark can expose another, so repeat until a pass finds nothing.
-  for (let found = -1; total() !== found; ) {
-    found = total();
-    text = cleanCharacters(text, counts);
-    if (prose) text = cleanProse(text, counts);
+  for (let found = -1; marks.length !== found; ) {
+    found = marks.length;
+    current = cleanCharacters(current, source, marks);
+    if (prose) current = cleanProse(current, source, marks);
   }
+  return { text: current.text, marks };
+}
+
+/** Return the cleaned text and how many of each mark were removed. */
+export function cleanText(source: string, prose = true): { text: string; counts: Counts } {
+  const { text, marks } = inspectText(source, prose);
+  const counts: Counts = {};
+  for (const { name } of marks) counts[name] = (counts[name] ?? 0) + 1;
   return { text, counts };
 }
 

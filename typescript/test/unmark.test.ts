@@ -4,7 +4,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { cleanBytes, cleanText, extension, findStyle, MalformedImage } from "../src/index.ts";
+import { fileURLToPath } from "node:url";
+import { cleanBytes, cleanText, extension, findStyle, inspectText, MalformedImage } from "../src/index.ts";
 
 interface Case {
   name: string;
@@ -23,14 +24,31 @@ for (const c of cases) {
   test(`text: ${c.name}`, () => {
     assert.deepEqual(cleanText(c.in, c.prose), { text: c.out, counts: c.counts });
     assert.deepEqual(cleanText(c.out, c.prose), { text: c.out, counts: {} }, "cleaning twice changed something");
+
+    // Cutting the reported ranges out of the input must give the output, give or
+    // take the blank lines and divider that go with a removed credit line.
+    const { marks } = inspectText(c.in, c.prose);
+    const units = c.in.split("");
+    for (const mark of marks) {
+      assert.ok(mark.text && c.in.includes(mark.text));
+      for (const [start, end] of mark.ranges) units.fill(mark.name === "odd-space" ? " " : "", start, end);
+    }
+    const tidy = (text: string) => text.replace(/\s+/g, " ").trim();
+    assert.ok([tidy(c.out), `${tidy(c.out)} ---`].includes(tidy(units.join(""))), units.join(""));
   });
 }
 
 for (const [name, counts] of Object.entries(images)) {
   test(`image: ${name}`, () => {
     const expected = read(`images/${name.replace(".in.", ".out.")}`);
-    assert.deepEqual(cleanBytes(read(`images/${name}`), name), { data: expected, counts });
-    assert.deepEqual(cleanBytes(expected, name), { data: expected, counts: {} }, "cleaning twice changed something");
+    const clean = (data: Buffer) => {
+      const before = Uint8Array.from(data);
+      const result = cleanBytes(data, name)!;
+      assert.ok(data.equals(before), "the input was changed");
+      return { data: Buffer.from(result.data), counts: result.counts };
+    };
+    assert.deepEqual(clean(read(`images/${name}`)), { data: expected, counts });
+    assert.deepEqual(clean(expected), { data: expected, counts: {} }, "cleaning twice changed something");
     if (name.endsWith(".svg")) return;
     for (let size = 12; size < expected.length; size++) {
       assert.throws(() => cleanBytes(expected.subarray(0, size), name), MalformedImage);
@@ -60,10 +78,10 @@ test("style", () => {
 test("cli reports first and writes only when told", (t) => {
   const folder = mkdtempSync(join(tmpdir(), "unmark-"));
   t.after(() => rmSync(folder, { recursive: true }));
-  const note = join(folder, "note.md");
+  const note = `${folder}/note.md`;
   writeFileSync(note, "Hi [cite: 1]\n");
   const cli = (...args: string[]) =>
-    spawnSync(process.execPath, [new URL("../src/cli.ts", import.meta.url).pathname, ...args], { encoding: "utf8" });
+    spawnSync(process.execPath, [fileURLToPath(new URL("../src/cli.ts", import.meta.url)), ...args], { encoding: "utf8" });
 
   const report = cli(folder);
   assert.equal(report.status, 1);

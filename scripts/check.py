@@ -17,9 +17,10 @@ ROOT = Path(__file__).resolve().parent.parent
 TOOLS = {
     "python": [sys.executable, "-m", "unmark"],
     "typescript": ["node", str(ROOT / "typescript/dist/cli.js")],
-    "rust": [str(ROOT / "rust/target/release/unmark")],
+    "rust": [str(ROOT / "rust/target/release" / ("unmark.exe" if os.name == "nt" else "unmark"))],
 }
 ENV = os.environ | {"PYTHONPATH": str(ROOT / "python/src")}
+NPM = shutil.which("npm") or "npm"
 
 FRAGMENTS = [
     "a", "b", "Z", "7", "0", ".", ",", ";", ":", "!", "?", "&", "(", ")", "[", "]", '"', "---", "`", "``", "```", "~~~", ">", " ", " ", "\t", "\n", "\n", "\n\n", "\r\n", "«", "»", "é", "é", "中", "葛", "ا", "می", "ש", "ก", "က", "ក", "क",
@@ -109,12 +110,12 @@ def main() -> int:
     seed = int(sys.argv[1]) if len(sys.argv) > 1 else 1
     for package in ("python/src/unmark", "typescript/src", "rust/src"):
         shutil.copyfile(ROOT / "rules.json", ROOT / package / "rules.json")
-    if not (ROOT / "typescript/node_modules").exists() and not suite("npm", "typescript", ["npm", "ci"]):
+    if not (ROOT / "typescript/node_modules").exists() and not suite("npm", "typescript", [NPM, "ci"]):
         return 1
     with ThreadPoolExecutor() as pool:
         results = [
             pool.submit(suite, "python", "python", [sys.executable, "-m", "pytest", "-q"]),
-            pool.submit(suite, "typescript", "typescript", ["npm", "run", "build"], ["npm", "test"]),
+            pool.submit(suite, "typescript", "typescript", [NPM, "run", "build"], [NPM, "test"]),
             pool.submit(suite, "rust", "rust", ["cargo", "test", "-q"], ["cargo", "build", "--release", "-q"]),
         ]
     return 0 if all(r.result() for r in results) and compare(seed) else 1

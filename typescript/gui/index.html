@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>unmark</title>
+<style>/* style.css */</style>
+</head>
+<body>
+<header>
+  <h1>unmark</h1>
+  <fieldset class="modes">
+    <legend class="sr">What to clean</legend>
+    <label><input type="radio" name="mode" value="text" checked><span>Text</span></label>
+    <label><input type="radio" name="mode" value="images"><span>Images</span></label>
+  </fieldset>
+  <p>Nothing leaves this page unless you check text with Gemini.</p>
+</header>
+
+<main data-mode="text">
+  <section aria-labelledby="input-title">
+    <div class="bar">
+      <h2 id="input-title">Input</h2>
+      <button type="button" id="clear" hidden>Clear</button>
+      <button type="button" id="open">Open file</button>
+      <input type="file" id="file" class="sr" tabindex="-1" aria-label="Open file" multiple>
+    </div>
+    <div class="body only-text">
+      <div class="editor">
+        <div class="backdrop" id="backdrop" aria-hidden="true"></div>
+        <textarea id="source" aria-labelledby="input-title" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Paste or type your text here"></textarea>
+      </div>
+      <div class="foot">
+        <label class="check"><input type="checkbox" id="code"> Source code: only clean hidden characters</label>
+        <button type="button" id="example">Try an example</button>
+      </div>
+    </div>
+    <div class="body only-images">
+      <button type="button" class="drop" id="drop">
+        <strong>Choose images</strong>
+        <span>or drop them anywhere on this page. PNG, JPEG, WebP or SVG.</span>
+      </button>
+      <ul class="pictures" id="originals"></ul>
+    </div>
+  </section>
+
+  <section aria-labelledby="found-title" class="found">
+    <div class="bar">
+      <h2 id="found-title">Detected</h2>
+      <output id="total" aria-live="polite"></output>
+    </div>
+    <div class="body scroll" id="found"></div>
+    <p class="limit only-text">Finds leftovers only. A watermark in the choice of words can’t be seen or removed here.</p>
+    <p class="limit only-images">Removes metadata only. A watermark in the picture itself, visible or hidden like SynthID, stays.</p>
+  </section>
+
+  <section aria-labelledby="output-title">
+    <div class="bar">
+      <h2 id="output-title">Output</h2>
+      <button type="button" class="primary only-text" id="copy" disabled>Copy clean text</button>
+      <button type="button" class="primary only-images" id="save-all" disabled>Save all</button>
+    </div>
+    <div class="body only-text">
+      <textarea id="result" aria-labelledby="output-title" readonly placeholder="The clean text appears here"></textarea>
+      <form class="key" id="key-form" hidden>
+        <label for="key">Gemini API key</label>
+        <div>
+          <input type="password" id="key" autocomplete="off" spellcheck="false" required>
+          <button type="submit" class="primary">Check text</button>
+        </div>
+        <p>Your text goes to Google. On a free key, Google may use it to improve its products and people may read it. The key is forgotten when you close or reload this page. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Get a key</a></p>
+      </form>
+      <div class="foot">
+        <span>Gemini points out grammar and logic errors. It can’t rewrite your text.</span>
+        <button type="button" id="check" disabled>Check with Gemini</button>
+      </div>
+    </div>
+    <div class="body only-images">
+      <p class="empty" id="no-pictures">The clean images appear here</p>
+      <ul class="pictures" id="cleaned"></ul>
+    </div>
+  </section>
+</main>
+<script>/* app.js */</script>
+</body>
+</html>

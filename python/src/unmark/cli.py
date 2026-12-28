@@ -45,6 +45,8 @@ def _note(message: str) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")  # Windows defaults to a legacy code page.
     write = prose = style = False
     paths: list[str] = []
     for i, arg in enumerate(args):

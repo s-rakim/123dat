@@ -106,7 +106,7 @@ function main(args: string[]): number {
           if (info.isFile()) note(`${path}: skipped, unsupported file type`);
           continue;
         }
-        if (write && !result.data.equals(data)) writeFileSync(path, result.data);
+        if (write && !data.equals(result.data)) writeFileSync(path, result.data);
       } catch (error) {
         note(`${path}: ${reason(error)}`);
         failed = true;
