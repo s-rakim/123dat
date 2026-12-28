@@ -102,7 +102,7 @@ Pixels are never touched or re-compressed. All metadata goes, including camera d
 - **Watermarks in the pixels or sound**, such as SynthID.
 - **Style.** `--style` points at words and habits, and rewriting them is up to you. `--style-all` adds ordinary words that only stand out in large numbers. [SIGNS.md](SIGNS.md) lists every sign, where it comes from, and the ones only a reader can catch.
 
-Those first two exist so that people can tell what was generated, and this tool does not try to defeat them. A clean report means no leftovers were found. It does not mean a file will pass as human-made, and it does not change any duty you have to disclose AI use.
+Those first two exist so that people can tell what was generated, and this tool does not try to defeat them. A clean report means no leftovers were found. The wording stays exactly as it was, so an AI detector will judge the text the same as before, and it does not change any duty you have to disclose AI use.
 
 PDF, Word, audio and video files are skipped.
 

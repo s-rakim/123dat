@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "unmark"
-version = "0.1.0"
+version = "0.1.1"
 description = "Remove leftover AI marks and metadata from your own text and images"
 requires-python = ">=3.10"
 

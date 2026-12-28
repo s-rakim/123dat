@@ -58,6 +58,15 @@ assert.deepEqual(view, { picked: "A pivotal moment", visible: true });
 await page.locator("#source").fill("");
 await page.getByRole("button", { name: "Try an example" }).click();
 
+// A text with nothing to remove says so, instead of looking cleaned.
+await page.locator("#source").fill("Trees are vital to life on Earth.");
+assert.match(await found(), /Nothing to remove[^]*the output is the same as the input/);
+assert.equal(await output(), "Trees are vital to life on Earth.");
+await page.getByRole("button", { name: "Copy text, unchanged" }).waitFor();
+if (shots) await page.screenshot({ path: `${shots}/gui-7-nothing-to-remove.png` });
+await page.locator("#source").fill("");
+await page.getByRole("button", { name: "Try an example" }).click();
+
 // Source code mode only touches hidden characters.
 await page.getByLabel(/Source code/).check();
 assert.match(await output(), /turn0search0/);

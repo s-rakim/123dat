@@ -104,6 +104,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@v6
       - uses: actions/download-artifact@v7
         with:
           path: files
@@ -114,6 +115,6 @@ jobs:
           sha256sum -- * > ../SHA256SUMS.txt && mv ../SHA256SUMS.txt .
           cat SHA256SUMS.txt | tee -a "$GITHUB_STEP_SUMMARY"
           gh release view "v$VERSION" > /dev/null 2>&1 ||
-            gh release create "v$VERSION" --target "$GITHUB_SHA" --title "unmark $VERSION" --generate-notes
+            gh release create "v$VERSION" --target "$GITHUB_SHA" --title "unmark $VERSION" --notes-file ../.github/release-notes.md
           gh release upload "v$VERSION" ./* --clobber
           gh release view "v$VERSION" --json url,assets --jq '.url, (.assets[] | "  \(.name) \(.size)")' | tee -a "$GITHUB_STEP_SUMMARY"

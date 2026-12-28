@@ -190,6 +190,7 @@ function styleGroups(text: string): Node[] {
 // ---- Gemini's notes
 
 let clean = "";
+let copyLabel = "Copy clean text";
 let review: { notes: Note[]; dropped: number } | null = null;
 let trouble = "";
 let checking: AbortController | null = null;
@@ -294,7 +295,8 @@ function updateText() {
   if (inspected.text !== clean) forgetReview();
   clean = inspected.text;
   showOutput();
-  copy.textContent = "Copy clean text";
+  copyLabel = marks.length || !text.trim() ? "Copy clean text" : "Copy text, unchanged";
+  copy.textContent = copyLabel;
   $("clear").hidden = !text;
   $("example").hidden = !!text;
   drawHighlights(text, marks);
@@ -306,7 +308,7 @@ function updateText() {
   }
   showTotal(marks.length);
   const groups = [...Map.groupBy(marks, (mark) => mark.name)].map(([name, same]) => markGroup(name, same.length, hitList(same, label, showMark)));
-  if (!groups.length) groups.push(el("div", { className: "group" }, el("p", { className: "empty" }, "No leftovers in this text.")));
+  if (!groups.length) groups.push(el("div", { className: "group" }, el("h3", {}, "Nothing to remove"), el("p", { className: "why" }, "This text has no leftovers, so the output is the same as the input. AI detectors judge the wording, and unmark never changes that.")));
   patternGroups = [...groups, ...(code.checked ? [] : styleGroups(clean))];
   drawFound();
 }
@@ -458,7 +460,7 @@ copy.onclick = async () => {
     result.select();
     copy.textContent = document.execCommand("copy") ? "Copied" : "Selected, press Ctrl+C";
   }
-  setTimeout(() => (copy.textContent = "Copy clean text"), 2000);
+  setTimeout(() => (copy.textContent = copyLabel), 2000);
 };
 check.onclick = runCheck;
 keyForm.onsubmit = (event) => {
