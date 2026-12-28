@@ -31,6 +31,17 @@ Paste text or drop images on the left. The middle lists what was found; click an
 
 The check sends your text to Google. On a free key, Google may use it to improve its products and people may read it. Without the check, nothing leaves the page.
 
+## Windows app
+
+GitHub builds two programs after every push. Open the newest run of **Windows exe** under **Actions** and download `unmark-windows`:
+
+- `unmark-gui.exe` is the page above in its own window.
+- `unmark.exe` is the command-line tool.
+
+Neither needs installing. They are not signed, so Windows may warn you the first time: choose **More info**, then **Run anyway**.
+
+To build the app yourself, run `npm install` in `typescript`, then `cargo build --release` in `desktop`.
+
 ## Install
 
 Pick one.

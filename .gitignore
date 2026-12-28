@@ -4,3 +4,4 @@ __pycache__/
 node_modules/
 typescript/dist/
 rust/target/
+desktop/target/

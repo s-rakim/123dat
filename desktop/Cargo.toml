@@ -1,0 +1,20 @@
+[package]
+name = "unmark-gui"
+version = "0.1.0"
+edition = "2024"
+description = "The unmark page in a window of its own"
+publish = false
+
+[dependencies]
+open = "5"
+tao = "0.38"
+wry = "0.58"
+
+[build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+lto = true
+strip = true
+opt-level = "s"
+panic = "abort"

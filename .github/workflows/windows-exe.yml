@@ -1,0 +1,69 @@
+name: Windows exe
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Build the page
+        working-directory: typescript
+        run: npm ci
+
+      - name: Build unmark-gui.exe
+        working-directory: desktop
+        run: cargo build --release --locked
+
+      - name: Build unmark.exe
+        working-directory: rust
+        run: cargo build --release --locked
+
+      - name: Collect
+        run: |
+          mkdir exe
+          cp desktop/target/release/unmark-gui.exe rust/target/release/unmark.exe exe/
+          {
+            echo '### Built'
+            echo '```'
+            (cd exe && ls -l | awk 'NR > 1 { print $5, $NF }' && sha256sum *)
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Make the screen big enough for the window
+        shell: powershell
+        continue-on-error: true
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+
+      - name: Use both programs
+        run: |
+          set -o pipefail
+          {
+            node desktop/smoke.mjs exe/unmark-gui.exe "$RUNNER_TEMP/shots"
+            exe/unmark.exe testdata/demo 2>&1 && exit 1 || [ $? = 1 ]
+            exe/unmark.exe -w testdata/demo 2>&1
+            exe/unmark.exe testdata/demo 2>&1
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: unmark-windows
+          path: exe
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: screenshots-exe
+          path: ${{ runner.temp }}/shots
