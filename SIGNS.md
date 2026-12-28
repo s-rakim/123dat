@@ -10,7 +10,7 @@ A few flagged phrases prove nothing. All of the sources say so, and people used 
 
 As a rough guide, the strong flags came up 1 to 4 times per 1,000 words in human writing from before ChatGPT (older Python design documents, the Perl manual, Darwin) and 38 times per 1,000 words in the AI examples quoted by Wikipedia. The second number is flattering, because those same examples helped to build the list. The weak flags came up 14 to 32 times per 1,000 words in the human texts.
 
-`testdata/signs.json` holds 635 words and phrases from these sources and 15 pieces of broken code. All three versions are tested against every one.
+`testdata/signs.json` holds 635 words and phrases from these sources and 16 pieces of broken code. All three versions are tested against every one.
 
 ## Wikipedia: Signs of AI writing
 
@@ -82,7 +82,7 @@ An earlier copy of the Wikipedia guide. Everything above applies. It also adds:
 
 | Sign | Treatment |
 | --- | --- |
-| All words and phrases on the linked list | Flagged. Everyday ones are weak: transition, hedging word, everyday word |
+| All words and phrases on the linked list | Flagged: convoluted phrase, advertising tone, stock opening and others. Everyday ones are weak: transition, hedging word, everyday word |
 | Transitions, hedges, question openings, summaries, "Despite…" endings, parallelisms, vague opinions, long prepositional phrases | Flagged |
 | Oxford comma | Flagged, weak: groups of three |
 | Numbered and bulleted lists | Flagged where each item starts with a bold label |
