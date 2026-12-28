@@ -15,6 +15,7 @@ apk, shots = sys.argv[1], Path(sys.argv[2])
 shots.mkdir(parents=True, exist_ok=True)
 PHOTO = ROOT / "testdata/demo/photo.jpg"
 SAVED = "/sdcard/Pictures/unmark/photo-clean.jpg"
+HEIGHT = 2400  # Of the Pixel 7 the workflow starts.
 
 
 def adb(*args: str) -> bytes:
@@ -41,20 +42,34 @@ def on_screen() -> list[tuple[str, tuple[int, int]]]:
 
 
 def find(text: str, scroll: bool = False, seconds: int = 60) -> tuple[int, int]:
-    """Wait for a text, scrolling down for it if asked. The start of a longer text counts too."""
+    """Wait for a text to stand still, scrolling down for it if asked. The start of a longer text counts too."""
     deadline = time.time() + seconds
     seen: list = []
+    before = None
     while time.time() < deadline:
         seen = on_screen()
-        for match in (lambda t: t == text, lambda t: t.startswith(text)):
-            for label, middle in seen:
-                if match(label):
-                    return middle
+        # The bottom edge belongs to the system's gesture bar, so a tap there is lost.
+        places = [middle for label, middle in seen if label == text] + [middle for label, middle in seen if label.startswith(text)]
+        place = next((p for p in places if p[1] < HEIGHT * 0.94), None)
+        if place and place == before:
+            return place
+        before = place
+        if place:
+            time.sleep(0.5)
+            continue
         if scroll:
             adb("shell", "input", "swipe", "40", "1500", "40", "900", "300")
         time.sleep(1)
     screenshot("failed")
     raise SystemExit(f"never saw {text!r}. On screen: {[label for label, _ in seen]}")
+
+
+def wait_for_file(path: str, expected: bytes, seconds: int = 20) -> bool:
+    for _ in range(seconds):
+        if subprocess.run(["adb", "exec-out", "cat", path], capture_output=True).stdout == expected:
+            return True
+        time.sleep(1)
+    return False
 
 
 def tap(text: str, **options) -> None:
@@ -101,6 +116,6 @@ time.sleep(1)
 screenshot("app-5-saved")
 
 expected = subprocess.run(["node", str(ROOT / "typescript/dist/cli.js")], input=PHOTO.read_bytes(), stdout=subprocess.PIPE, check=True).stdout
-assert adb("exec-out", "cat", SAVED) == expected, "the saved photo is not the clean photo"
+assert wait_for_file(SAVED, expected), "the saved photo is not the clean photo"
 print("apk: clean photo saved to Pictures/unmark, byte for byte as expected")
 print("apk: all checks pass")

@@ -1,0 +1,119 @@
+name: Release
+
+# To publish: Actions > Release > Run workflow. Only a person can start it.
+# A push that changes this file on another branch does a trial run without publishing.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version number, such as 0.1.0
+        required: true
+        type: string
+  push:
+    branches-ignore: [main]
+    paths: [.github/workflows/release.yml, android/build.sh]
+
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ inputs.version || '0.0.1' }}
+  # Fingerprint of the key every release is signed with. It is public; the key is not.
+  SIGNER: a5569d52ae25882846f9cf1331569fd82a38ec444cabc5850542e50a4a147f30
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Pick the source
+        run: |
+          [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$VERSION is not a version number like 0.1.0"; exit 1; }
+          git checkout -q "v$VERSION" 2>/dev/null || echo "v$VERSION is new, so this builds the current code"
+          git log -1 --format='Building %h %s'
+      - working-directory: typescript
+        run: npm ci
+      - working-directory: desktop
+        run: cargo build --release --locked
+      - working-directory: rust
+        run: cargo build --release --locked
+      - run: |
+          mkdir files
+          cp desktop/target/release/unmark-gui.exe rust/target/release/unmark.exe typescript/dist/unmark.html files/
+      - uses: actions/upload-artifact@v6
+        with:
+          name: files-windows
+          path: files
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Pick the source
+        run: git checkout -q "v$VERSION" 2>/dev/null || echo "v$VERSION is new, so this builds the current code"
+      - working-directory: typescript
+        run: npm ci
+      - name: Build and sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            export KEYSTORE=$RUNNER_TEMP/release.jks
+            base64 -di <<< "$KEYSTORE_BASE64" > "$KEYSTORE"
+          elif [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            echo "::error::Add the secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD first (Settings > Secrets and variables > Actions)"
+            exit 1
+          else
+            echo "Trial run without the release key"
+          fi
+          android/build.sh
+          [ -z "${KEYSTORE:-}" ] || rm -f "$KEYSTORE"
+          signer=$(ls -d "$ANDROID_HOME"/build-tools/* | grep -v -- -rc | sort -V | tail -1)/apksigner
+          "$signer" verify --print-certs android/build/unmark.apk | tee certificate.txt
+          [ -z "${KEYSTORE:-}" ] || grep -q "$SIGNER" certificate.txt || { echo "::error::This is not the key earlier releases were signed with"; exit 1; }
+      - uses: actions/upload-artifact@v6
+        with:
+          name: files-android
+          path: android/build/unmark.apk
+
+  publish:
+    if: github.event_name == 'workflow_dispatch'
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: files
+          merge-multiple: true
+      - name: Attach the files to the release
+        run: |
+          cd files
+          sha256sum -- * > ../SHA256SUMS.txt && mv ../SHA256SUMS.txt .
+          cat SHA256SUMS.txt | tee -a "$GITHUB_STEP_SUMMARY"
+          gh release view "v$VERSION" > /dev/null 2>&1 ||
+            gh release create "v$VERSION" --target "$GITHUB_SHA" --title "unmark $VERSION" --generate-notes
+          gh release upload "v$VERSION" ./* --clobber
+          gh release view "v$VERSION" --json url,assets --jq '.url, (.assets[] | "  \(.name) \(.size)")' | tee -a "$GITHUB_STEP_SUMMARY"

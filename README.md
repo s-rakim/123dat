@@ -55,7 +55,7 @@ GitHub also builds both after every push, under **Actions**. To build the app yo
 
 [unmark.apk](#download) is the same page as an app, for Android 10 and newer. Open it on the phone and allow the install when Android asks. Clean photos are saved to `Pictures/unmark`.
 
-Each build is signed with a new throwaway key, so uninstall the old version before you install a newer one. To keep one key for good, run `android/build.sh` with `KEYSTORE` and `KEYSTORE_PASSWORD` set to your own.
+Releases are signed with one fixed key, so a new version installs over the old one. Its SHA-256 fingerprint is `a5569d52ae25882846f9cf1331569fd82a38ec444cabc5850542e50a4a147f30`. Test builds under **Actions** use a throwaway key: uninstall those before you install a release.
 
 ## Install
 
@@ -152,3 +152,9 @@ That copies the rules into the three packages, runs all the tests, and compares 
 GitHub runs the same checks on Linux, macOS and Windows after every push, uses the page in Chrome, and keeps the screenshots with each run under **Actions**.
 
 Patterns have to mean the same in three regex engines, so avoid `\b`, `\w`, `\d`, `\s`, `.`, lookaheads and lookbehinds. `keep` is the number of the group to leave in place of the match.
+
+## Publish a version
+
+Open **Actions**, choose **Release**, then **Run workflow**, and type the version number. GitHub builds the apps, signs the Android one and attaches everything to that release, making the release if it does not exist yet.
+
+The signing key comes from two repository secrets, `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD`. Keep your own copy of the key: without it, nobody can update an installed app.

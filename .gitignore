@@ -6,3 +6,8 @@ typescript/dist/
 rust/target/
 desktop/target/
 android/build/
+
+# Signing keys never belong in a public repository.
+*.jks
+*.keystore
+ANDROID_KEYSTORE_*
