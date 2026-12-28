@@ -6,12 +6,12 @@ Cleans AI leftovers out of your own text and images: invisible characters, broke
 
 | For | File |
 | --- | --- |
-| Windows | [unmark-gui.exe](https://github.com/s-rakim/123dat/releases/latest/download/unmark-gui.exe) |
-| Android 10 and newer | [unmark.apk](https://github.com/s-rakim/123dat/releases/latest/download/unmark.apk) |
-| Any browser | [unmark.html](https://github.com/s-rakim/123dat/releases/latest/download/unmark.html), save it and open it |
-| Windows command line | [unmark.exe](https://github.com/s-rakim/123dat/releases/latest/download/unmark.exe) |
+| Windows | [unmark-gui.exe](https://github.com/s-rakim/123dat/raw/downloads/unmark-gui.exe) |
+| Android 10 and newer | [unmark.apk](https://github.com/s-rakim/123dat/raw/downloads/unmark.apk) |
+| Any browser | [unmark-web.zip](https://github.com/s-rakim/123dat/raw/downloads/unmark-web.zip), unzip it and open `unmark.html` |
+| Windows command line | [unmark.exe](https://github.com/s-rakim/123dat/raw/downloads/unmark.exe) |
 
-All versions are on the [releases page](https://github.com/s-rakim/123dat/releases). On Mac and Linux, use the web page, or [install](#install) the command-line tool.
+This is [version 0.1.0](https://github.com/s-rakim/123dat/releases/tag/v0.1.0). Checksums are on the [downloads branch](https://github.com/s-rakim/123dat/tree/downloads). On Mac and Linux, use the web page, or [install](#install) the command-line tool.
 
 ## Use it
 
@@ -26,7 +26,7 @@ By default it only reports, and it exits with 1 when it finds something, so it w
 
 ## Use it in a browser
 
-Open [unmark.html](#download) by double-clicking it. It is a single file and works offline. To build it yourself, run this and look in `typescript/dist`:
+Unzip [unmark-web.zip](#download) and open `unmark.html` by double-clicking it. It is a single file and works offline. To build it yourself, run this and look in `typescript/dist`:
 
 ```bash
 cd typescript && npm install
