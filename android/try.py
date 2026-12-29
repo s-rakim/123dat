@@ -123,9 +123,16 @@ screenshot("app-3-output")
 adb("shell", "am", "force-stop", "io.github.srakim.unmark")
 adb("shell", "am", "start", "-W", "-n", "io.github.srakim.unmark/.MainActivity")
 tap("Images")
-tap("Choose images")
-time.sleep(3)
-tap("photo.jpg")
+for attempt in range(6):
+    tap("Choose images")
+    try:
+        tap("photo.jpg", seconds=15)
+        break
+    except SystemExit:
+        # On a slow phone the picker gives up on its list of recent files. Opening it again helps.
+        if attempt == 5:
+            raise
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
 find("EXIF", scroll=True)
 screenshot("app-4-photo")
 tap("Save photo.jpg", scroll=True)
