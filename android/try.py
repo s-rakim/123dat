@@ -86,10 +86,21 @@ def wait_for_storage(seconds: int = 120) -> None:
         time.sleep(2)
 
 
+def wait_until_indexed(name: str, seconds: int = 120) -> None:
+    """The file picker lists only what the phone's media index knows, and that starts up late."""
+    deadline = time.time() + seconds
+    query = "content query --uri content://media/external/images/media --projection _display_name"
+    while name not in subprocess.run(["adb", "shell", query], capture_output=True, text=True).stdout:
+        if time.time() > deadline:
+            raise SystemExit(f"the phone never indexed {name}")
+        subprocess.run(["adb", "shell", "content call --uri content://media --method scan_volume --arg external_primary"], capture_output=True)
+        time.sleep(2)
+
+
 adb("install", "-r", apk)
 wait_for_storage()
 adb("push", str(PHOTO), "/sdcard/Download/photo.jpg")
-adb("shell", "content", "call", "--uri", "content://media", "--method", "scan_volume", "--arg", "external_primary")
+wait_until_indexed("photo.jpg")
 adb("shell", "am", "start", "-W", "-n", "io.github.srakim.unmark/.MainActivity")
 
 find("Try an example", seconds=120)
