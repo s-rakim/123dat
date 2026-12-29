@@ -14,7 +14,7 @@ unless -w is given. With no path, or \"-\", cleans stdin to stdout.
   -w, --write   change the files in place
   --prose       treat every text file as prose, source code included
   --style       also list words and habits that read as machine-written
-                (never changed)
+                (never changed), with a plainer wording where there is one
   --style-all   the same, with ordinary words that only matter in numbers
   -h, --help    show this help
 
@@ -97,7 +97,12 @@ fn process(path: &str, named: bool, options: &Options, tally: &mut Tally) -> io:
     if options.style {
         for hit in find_style(decode_text(&cleaned).unwrap_or_default()) {
             if options.style_all || !hit.weak {
-                writeln!(out, "{path}:{}: {}: \"{}\"", hit.line, hit.name, hit.text)?;
+                let advice = match hit.swap {
+                    None => String::new(),
+                    Some("") => " -> leave it out".to_owned(),
+                    Some(swap) => format!(" -> \"{swap}\""),
+                };
+                writeln!(out, "{path}:{}: {}: \"{}\"{advice}", hit.line, hit.name, hit.text)?;
             }
         }
     }

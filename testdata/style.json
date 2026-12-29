@@ -6,19 +6,22 @@
     1,
     "AI vocabulary",
     "delve",
-    false
+    false,
+    "dig"
    ],
    [
     6,
     "not X but Y",
     "It's not a bug, it's",
-    false
+    false,
+    null
    ],
    [
     6,
     "dash",
     "—",
-    false
+    false,
+    null
    ]
   ]
  },
@@ -29,25 +32,29 @@
     1,
     "inflated importance",
     "A testament to",
-    false
+    false,
+    null
    ],
    [
     1,
     "inflated importance",
     "rich tapestry",
-    false
+    false,
+    "mix"
    ],
    [
     1,
     "hedging word",
     "often",
-    true
+    true,
+    null
    ],
    [
     1,
     "AI vocabulary",
     "crucial",
-    false
+    false,
+    "important"
    ]
   ]
  },
@@ -58,25 +65,29 @@
     1,
     "AI vocabulary",
     "delves",
-    false
+    false,
+    "digs"
    ],
    [
     1,
     "semicolon",
     ";",
-    true
+    true,
+    null
    ],
    [
     1,
     "AI vocabulary",
     "crucial",
-    false
+    false,
+    "important"
    ],
    [
     1,
     "AI vocabulary",
     "crucial",
-    false
+    false,
+    "important"
    ]
   ]
  },
@@ -87,18 +98,60 @@
     1,
     "wrapped in a code block",
     "```markdown",
-    false
+    false,
+    null
    ],
    [
     4,
     "stock heading",
     "Key Takeaways",
-    false
+    false,
+    null
    ]
   ]
  },
  {
   "in": "The bridge opened in 1932. It is 503 metres long.\n",
   "hits": []
+ },
+ {
+  "in": "It's worth noting that it utilized “plenty of” water.\n",
+  "hits": [
+   [
+    1,
+    "hedge",
+    "It's worth noting that",
+    false,
+    ""
+   ],
+   [
+    1,
+    "stand-in for “is” or “has”",
+    "utilized",
+    false,
+    "used"
+   ],
+   [
+    1,
+    "curly quotes",
+    "“",
+    true,
+    "\""
+   ],
+   [
+    1,
+    "2026 favourites",
+    "plenty of",
+    false,
+    "a lot of"
+   ],
+   [
+    1,
+    "curly quotes",
+    "”",
+    true,
+    "\""
+   ]
+  ]
  }
 ]

@@ -25,6 +25,8 @@ class StyleHit(NamedTuple):
     name: str
     text: str
     weak: bool
+    #: A plainer wording, "" to leave the phrase out, or None when only the writer can fix it.
+    swap: str | None
 
 
 def _compile(section: str) -> list[Rule]:
@@ -43,6 +45,7 @@ def _regex(rule: dict) -> re.Pattern[str]:
 INLINE = _compile("inline")
 LINES = _compile("lines")
 STYLE = _compile("style")
+SWAPS: dict[str, str] = RULES["swaps"]
 
 BLANK = " \t\r"
 FLAG = 0x1F3F4
@@ -295,8 +298,18 @@ def find_style(text: str) -> list[StyleHit]:
             fence = ticks  # The opening line itself is still looked at.
         for code, piece in _split_code(line):
             if not code:
-                hits += [StyleHit(number, rule.name, piece[start:end], rule.weak) for start, end, rule in _style_spans(piece)]
+                hits += [
+                    StyleHit(number, rule.name, piece[start:end], rule.weak, _swap(piece[start:end]))
+                    for start, end, rule in _style_spans(piece)
+                ]
     return hits
+
+
+def _swap(phrase: str) -> str | None:
+    if re.search(" [A-Z]", phrase):
+        return None  # Most likely a name or a title.
+    phrase = phrase.lower()
+    return SWAPS.get(phrase, SWAPS.get(phrase.replace("’", "'")))
 
 
 def _style_spans(piece: str) -> list[tuple[int, int, Rule]]:

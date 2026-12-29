@@ -6,6 +6,8 @@ This page lists every sign described in the sources below and how the tool treat
 - **Flagged.** Words and habits. The tool points at them and never changes them. *Weak* ones are ordinary words that only mean something in large numbers, so they are kept apart: `--style-all` on the command line, a folded section in the app.
 - **Needs a reader.** No pattern can find it. Check these yourself.
 
+What to do about each kind is in [GUIDE.md](GUIDE.md).
+
 A few flagged phrases prove nothing. All of the sources say so, and people used every one of these words before chatbots did.
 
 As a rough guide, the strong flags came up 1 to 4 times per 1,000 words in human writing from before ChatGPT (older Python design documents, the Perl manual, Darwin) and 38 times per 1,000 words in the AI examples quoted by Wikipedia. The second number is flattering, because those same examples helped to build the list. The weak flags came up 14 to 32 times per 1,000 words in the human texts.

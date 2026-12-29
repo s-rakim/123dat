@@ -11,7 +11,7 @@ unless -w is given. With no path, or "-", cleans stdin to stdout.
   -w, --write   change the files in place
   --prose       treat every text file as prose, source code included
   --style       also list words and habits that read as machine-written
-                (never changed)
+                (never changed), with a plainer wording where there is one
   --style-all   the same, with ordinary words that only matter in numbers
   -h, --help    show this help
 
@@ -41,6 +41,8 @@ const summary = (counts: Counts) =>
     .sort()
     .map((name) => `${counts[name]} ${name}`)
     .join(", ");
+
+const advice = (swap: string | null) => (swap === null ? "" : swap ? ` -> "${swap}"` : " -> leave it out");
 
 function reason(error: unknown): string {
   if (error instanceof MalformedImage) return `left alone, ${error.message}`;
@@ -123,7 +125,7 @@ function main(args: string[]): number {
       }
       if (style) {
         for (const hit of findStyle(decodeText(result.data) ?? "")) {
-          if (styleAll || !hit.weak) print(`${path}:${hit.line}: ${hit.name}: "${hit.text}"`);
+          if (styleAll || !hit.weak) print(`${path}:${hit.line}: ${hit.name}: "${hit.text}"${advice(hit.swap)}`);
         }
       }
     }

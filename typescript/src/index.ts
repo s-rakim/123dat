@@ -4,7 +4,7 @@ import { cleanImage, cleanSvg, sniff } from "./images.ts";
 import { cleanText, PROSE_EXTENSIONS, type Counts } from "./text.ts";
 
 export { MalformedImage } from "./images.ts";
-export { cleanText, findStyle, inspectText, STYLE_NOTES, type Counts, type Mark, type StyleHit } from "./text.ts";
+export { applySwaps, cleanText, findStyle, inspectText, STYLE_NOTES, type Counts, type Edit, type Mark, type StyleHit } from "./text.ts";
 
 /** Lowercased extension with its dot. Dotfiles count as all extension: ".env" -> ".env". */
 export function extension(name: string): string {

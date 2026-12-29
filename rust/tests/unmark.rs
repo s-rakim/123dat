@@ -60,14 +60,17 @@ fn extensions() {
 #[derive(Deserialize)]
 struct StyleCase {
     r#in: String,
-    hits: Vec<(usize, String, String, bool)>,
+    hits: Vec<(usize, String, String, bool, Option<String>)>,
 }
 
 #[test]
 fn style() {
     let cases: Vec<StyleCase> = serde_json::from_slice(&fs::read(testdata("style.json")).unwrap()).unwrap();
     for case in cases {
-        let hits: Vec<_> = find_style(&case.r#in).into_iter().map(|h| (h.line, h.name, h.text, h.weak)).collect();
+        let hits: Vec<_> = find_style(&case.r#in)
+            .into_iter()
+            .map(|h| (h.line, h.name, h.text, h.weak, h.swap.map(str::to_owned)))
+            .collect();
         assert_eq!(hits, case.hits);
     }
 }

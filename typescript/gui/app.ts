@@ -1,4 +1,4 @@
-import { cleanBytes, decodeText, extension, findStyle, inspectText, MalformedImage, STYLE_NOTES, type Counts, type Mark, type StyleHit } from "../src/index.ts";
+import { applySwaps, cleanBytes, decodeText, extension, findStyle, inspectText, MalformedImage, STYLE_NOTES, type Counts, type Edit, type Mark, type StyleHit } from "../src/index.ts";
 import { PROSE_EXTENSIONS } from "../src/text.ts";
 import { proofread, type Note } from "./gemini.ts";
 
@@ -24,6 +24,8 @@ const KINDS: Record<string, [title: string, why: string]> = {
   "trailing-data": ["Data after the image", "Hidden behind the end of the picture"],
   "svg-metadata": ["SVG metadata", "Author, tool and provenance details"],
 };
+
+const GUIDE = "https://github.com/s-rakim/123dat/blob/main/GUIDE.md";
 
 const HIDDEN_NAMES: Record<number, string> = {
   0x00ad: "soft hyphen", 0x200b: "zero-width space", 0x200c: "zero-width non-joiner", 0x200d: "zero-width joiner",
@@ -141,7 +143,7 @@ function reveal(area: HTMLTextAreaElement, start: number, end: number) {
 }
 
 /** One button per distinct text; pressing it again goes to the next place it occurs. */
-function hitList<T>(hits: T[], label: (hit: T) => string, show: (hit: T) => void) {
+function hitList<T>(hits: T[], label: (hit: T) => string, show: (hit: T) => void, action?: (hit: T) => Node | null) {
   return el(
     "ul",
     { className: "hits" },
@@ -150,33 +152,67 @@ function hitList<T>(hits: T[], label: (hit: T) => string, show: (hit: T) => void
       const button = el("button", { type: "button", title: `Show: ${text}` }, el("code", {}, text));
       if (same.length > 1) button.append(el("small", {}, `${same.length} times`));
       button.onclick = () => show(same[next++ % same.length]!);
-      return el("li", {}, button);
+      const extra = action?.(same[0]!);
+      return el("li", {}, button, ...(extra ? [extra] : []));
     }),
   );
 }
 
 const showMark = (mark: Mark) => reveal(source, mark.ranges[0]![0], mark.ranges.at(-1)![1]);
 
+/** Show a phrase in the output, or what took its place. */
 function showStyle({ text, start }: StyleHit) {
-  // Accepted fixes can have shifted the text a little.
-  const at = result.value.startsWith(text, start) ? start : result.value.indexOf(text);
-  if (at >= 0) reveal(result, at, at + text.length);
+  let at = start;
+  let length = text.length;
+  for (const edit of edits) {
+    if (edit.start > start) break;
+    if (edit.end > start) [at, length] = [at - start + edit.start, edit.to.length];
+    else at += edit.to.length - (edit.end - edit.start);
+  }
+  reveal(result, at, at + length);
+}
+
+const phraseOf = (hit: StyleHit) => hit.text.toLowerCase();
+
+/** The button that puts the plainer wording into the output, everywhere the phrase occurs. */
+function swapButton(hit: StyleHit): Node | null {
+  if (hit.swap === null) return null;
+  const phrase = phraseOf(hit);
+  const button = el("button", { type: "button", className: "swap" });
+  const relabel = () => {
+    const isUsed = swapped.has(phrase);
+    button.textContent = isUsed ? "Undo" : hit.swap ? `Use “${hit.swap}”` : "Leave out";
+    button.ariaLabel = `${button.textContent}: ${hit.text}`;
+  };
+  button.onclick = () => {
+    if (!swapped.delete(phrase)) swapped.add(phrase);
+    relabel();
+    showOutput();
+  };
+  relabel();
+  return button;
 }
 
 function styleGroups(text: string): Node[] {
   const hits = findStyle(text);
   const strong = hits.filter((hit) => !hit.weak);
   const weak = hits.filter((hit) => hit.weak);
-  if (!hits.length) return [];
+  if (!hits.length) return [ownWords(text)];
   const list = (some: StyleHit[]) =>
     [...Map.groupBy(some, (hit) => hit.name)].map(([name, same]) =>
-      group(name[0]!.toUpperCase() + name.slice(1), same.length, STYLE_NOTES.get(name)!, hitList(same, (hit) => hit.text.toLowerCase(), showStyle)),
+      group(
+        name[0]!.toUpperCase() + name.slice(1),
+        same.length,
+        STYLE_NOTES.get(name)!.why,
+        el("p", { className: "fix-tip" }, STYLE_NOTES.get(name)!.fix),
+        hitList(same, phraseOf, showStyle, swapButton),
+      ),
     );
   const intro = el(
     "div",
     { className: "group second-look" },
     el("h3", {}, "Worth a second look", el("span", {}, number.format(strong.length))),
-    el("p", { className: "why" }, "Words and habits common in AI writing. Nothing here was changed. A few prove nothing, because people use them too. Many close together stand out."),
+    el("p", { className: "why" }, "Words and habits common in AI writing. Pick a plainer wording where one is offered, and rewrite the rest yourself. A few prove nothing, because people use them too."),
   );
   const crowd = el(
     "details",
@@ -184,13 +220,43 @@ function styleGroups(text: string): Node[] {
     el("summary", {}, `Ordinary words, only telling in numbers: ${number.format(weak.length)}`),
     ...list(weak),
   );
-  return [intro, ...list(strong), ...(weak.length ? [crowd] : [])];
+  return [intro, ...list(strong), ...(weak.length ? [crowd] : []), ownWords(text)];
+}
+
+/** What no list of words can do: the questions the guide asks the writer. */
+function ownWords(text: string): Node {
+  const sentences = text
+    .replace(/^#+ .*$/gm, "")
+    .split(/(?<=[.!?])\s+/)
+    .map((sentence) => sentence.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length)
+    .filter((words) => words > 0);
+  const rhythm =
+    sentences.length < 4 ? "" : ` Yours run from ${Math.min(...sentences)} to ${Math.max(...sentences)} words.`;
+  const questions = [
+    "What is one real example? Give a name, a number or a date.",
+    "What did you see, do or think yourself?",
+    "Who says so? Name the person or the study.",
+    "Have you opened every link and source? Chatbots invent them.",
+    `Do the sentences all have the same length? Put short ones next to long ones.${rhythm}`,
+    "Does the last paragraph only repeat? Then cut it.",
+  ];
+  return el(
+    "div",
+    { className: "group second-look" },
+    el("h3", {}, "Only you can add this"),
+    el("p", { className: "why" }, "Changing words is not enough. What makes writing yours is what only you know."),
+    el("ul", { className: "questions" }, ...questions.map((question) => el("li", {}, question))),
+    el("p", { className: "why" }, el("a", { href: GUIDE, target: "_blank", rel: "noreferrer" }, "Read the full guide")),
+  );
 }
 
 // ---- Gemini's notes
 
 let clean = "";
 let copyLabel = "Copy clean text";
+/** Phrases the user swapped for a plainer wording, and the changes that made to the text. */
+const swapped = new Set<string>();
+let edits: Edit[] = [];
 let review: { notes: Note[]; dropped: number } | null = null;
 let trouble = "";
 let checking: AbortController | null = null;
@@ -198,10 +264,14 @@ let checking: AbortController | null = null;
 const accepted = new Map<string, string>();
 
 function showOutput() {
-  let text = clean;
+  const changed = applySwaps(clean, findStyle(clean).filter((hit) => swapped.has(phraseOf(hit))));
+  edits = changed.edits;
+  let text = changed.text;
   for (const [quote, fix] of accepted) text = text.replace(quote, () => fix);
   result.value = text;
   copy.disabled = check.disabled = !text.trim();
+  copyLabel = edits.length || accepted.size ? "Copy edited text" : clean !== source.value || !text.trim() ? "Copy clean text" : "Copy text, unchanged";
+  copy.textContent = copyLabel;
 }
 
 function noteItem({ quote, problem, fix }: Note) {
@@ -295,8 +365,6 @@ function updateText() {
   if (inspected.text !== clean) forgetReview();
   clean = inspected.text;
   showOutput();
-  copyLabel = marks.length || !text.trim() ? "Copy clean text" : "Copy text, unchanged";
-  copy.textContent = copyLabel;
   $("clear").hidden = !text;
   $("example").hidden = !!text;
   drawHighlights(text, marks);
@@ -308,7 +376,7 @@ function updateText() {
   }
   showTotal(marks.length);
   const groups = [...Map.groupBy(marks, (mark) => mark.name)].map(([name, same]) => markGroup(name, same.length, hitList(same, label, showMark)));
-  if (!groups.length) groups.push(el("div", { className: "group" }, el("h3", {}, "Nothing to remove"), el("p", { className: "why" }, "This text has no leftovers, so the output is the same as the input. AI detectors judge the wording, and unmark never changes that.")));
+  if (!groups.length) groups.push(el("div", { className: "group" }, el("h3", {}, "Nothing to remove"), el("p", { className: "why" }, "This text has no leftovers, so nothing was taken out. AI detectors judge the wording, and that only changes when you change it.")));
   patternGroups = [...groups, ...(code.checked ? [] : styleGroups(clean))];
   drawFound();
 }
@@ -418,6 +486,7 @@ async function openFiles(files: Iterable<File>) {
   if (text) {
     source.value = text.value;
     accepted.clear();
+    swapped.clear();
     code.checked = !PROSE_EXTENSIONS.has(extension(text.name));
   }
   setMode(text && pictures.length === before && !problems.length ? "text" : "images");
@@ -447,6 +516,7 @@ $("clear").onclick = () => {
   } else {
     source.value = "";
     accepted.clear();
+    swapped.clear();
     updateText();
     source.focus();
   }

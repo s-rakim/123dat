@@ -58,9 +58,27 @@ assert.deepEqual(view, { picked: "A pivotal moment", visible: true });
 await page.locator("#source").fill("");
 await page.getByRole("button", { name: "Try an example" }).click();
 
+// Plainer wordings go in one by one, only when picked, and come out again.
+await page.locator("#source").fill("It is a crucial test. Ultimately, trees matter. We utilized water, and we utilized soil. Experts say so.");
+const untouched = await output();
+assert.equal(await page.locator("#source").inputValue(), untouched, "nothing may change before a pick");
+await page.getByRole("button", { name: "Use “important”: crucial" }).click();
+await page.getByRole("button", { name: "Leave out: Ultimately" }).click();
+await page.getByRole("button", { name: "Use “used”: utilized" }).click();
+assert.equal(await output(), "It is an important test. Trees matter. We used water, and we used soil. Experts say so.");
+await page.getByRole("button", { name: "Copy edited text" }).waitFor();
+await page.getByRole("button", { name: "experts say", exact: true }).click();
+assert.equal(await page.evaluate(() => { const a = document.getElementById("result"); return a.value.slice(a.selectionStart, a.selectionEnd); }), "Experts say");
+assert.match(await found(), /Name the person, the study or the paper/);
+assert.match(await found(), /Only you can add this[^]*Yours run from 3 to 7 words/);
+if (shots) await page.screenshot({ path: `${shots}/gui-8-plainer-wording.png` });
+const undo = page.getByRole("button", { name: /^Undo/ });
+while (await undo.count()) await undo.first().click();
+assert.equal(await output(), untouched);
+
 // A text with nothing to remove says so, instead of looking cleaned.
 await page.locator("#source").fill("Trees are vital to life on Earth.");
-assert.match(await found(), /Nothing to remove[^]*the output is the same as the input/);
+assert.match(await found(), /Nothing to remove[^]*nothing was taken out/);
 assert.equal(await output(), "Trees are vital to life on Earth.");
 await page.getByRole("button", { name: "Copy text, unchanged" }).waitFor();
 if (shots) await page.screenshot({ path: `${shots}/gui-7-nothing-to-remove.png` });

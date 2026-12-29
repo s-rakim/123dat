@@ -15,7 +15,7 @@ unless -w is given. With no path, or "-", cleans stdin to stdout.
   -w, --write   change the files in place
   --prose       treat every text file as prose, source code included
   --style       also list words and habits that read as machine-written
-                (never changed)
+                (never changed), with a plainer wording where there is one
   --style-all   the same, with ordinary words that only matter in numbers
   -h, --help    show this help
 
@@ -144,4 +144,8 @@ def _print_style(path: str, data: bytes, weak: bool) -> None:
         return
     for hit in find_style(text):
         if weak or not hit.weak:
-            print(f'{path}:{hit.line}: {hit.name}: "{hit.text}"')
+            print(f'{path}:{hit.line}: {hit.name}: "{hit.text}"{_advice(hit.swap)}')
+
+
+def _advice(swap: str | None) -> str:
+    return "" if swap is None else f' -> "{swap}"' if swap else " -> leave it out"

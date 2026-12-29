@@ -1,5 +1,6 @@
 //! Text cleaning: invisible characters, chatbot leftovers and AI credit lines.
 
+use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use regex::{Captures, Regex, RegexBuilder};
@@ -14,6 +15,7 @@ struct RuleFile {
     inline: Vec<RuleData>,
     lines: Vec<RuleData>,
     style: Vec<RuleData>,
+    swaps: HashMap<String, String>,
 }
 
 #[derive(Deserialize)]
@@ -62,6 +64,7 @@ struct Rules {
     inline: Vec<Rule>,
     lines: Vec<Rule>,
     style: Vec<Rule>,
+    swaps: HashMap<String, String>,
 }
 
 static RULES: LazyLock<Rules> = LazyLock::new(|| {
@@ -71,6 +74,7 @@ static RULES: LazyLock<Rules> = LazyLock::new(|| {
         inline: compile(file.inline),
         lines: compile(file.lines),
         style: compile(file.style),
+        swaps: file.swaps,
     }
 });
 
@@ -88,6 +92,18 @@ pub struct StyleHit {
     pub text: String,
     /// An ordinary word or mark; only a crowd of them says anything.
     pub weak: bool,
+    /// A plainer wording, "" to leave the phrase out, or `None` when only the writer can fix it.
+    pub swap: Option<&'static str>,
+}
+
+fn find_swap(phrase: &str) -> Option<&'static str> {
+    // A capital inside the phrase most likely makes it a name or a title.
+    if phrase.as_bytes().windows(2).any(|w| w[0] == b' ' && w[1].is_ascii_uppercase()) {
+        return None;
+    }
+    let phrase = phrase.to_lowercase();
+    let swap = RULES.swaps.get(&phrase).or_else(|| RULES.swaps.get(&phrase.replace('’', "'")));
+    swap.map(String::as_str)
 }
 
 const FLAG: char = '\u{1F3F4}';
@@ -389,6 +405,7 @@ pub fn find_style(text: &str) -> Vec<StyleHit> {
                 name: rule.name.clone(),
                 text: piece[start..end].to_owned(),
                 weak: rule.weak,
+                swap: find_swap(&piece[start..end]),
             }));
         }
     }

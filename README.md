@@ -24,6 +24,10 @@ unmark --style essay.md  # list words and habits that read as machine-written
 
 By default it only reports, and it exits with 1 when it finds something, so it works as a CI check. `-w` overwrites files, so commit or back up first. In folders it skips hidden files, symlinks and build output such as `node_modules`.
 
+## From AI draft to your own writing
+
+[GUIDE.md](GUIDE.md) is the short guide the app follows: what it removes by itself, which phrases it offers a plainer wording for, and what only you can add. It is drawn from seven guides to the signs of AI writing.
+
 ## Use it in a browser
 
 Unzip [unmark-web.zip](#download) and open `unmark.html` by double-clicking it. It is a single file and works offline. To build it yourself, run this and look in `typescript/dist`:
@@ -32,7 +36,7 @@ Unzip [unmark-web.zip](#download) and open `unmark.html` by double-clicking it. 
 cd typescript && npm install
 ```
 
-Paste text or drop images on the left. The middle lists what was found; click an entry to see it in your text. The clean version is on the right, ready to copy or save.
+Paste text or drop images on the left. The middle lists what was found; click an entry to see it in your text. Many phrases come with a plainer wording, which goes in only when you pick it. The clean version is on the right, ready to copy or save.
 
 **Check with Gemini** is optional and needs your own [Gemini API key](https://aistudio.google.com/apikey). Gemini reads the clean text and points out grammar and logic errors. It cannot rewrite anything:
 
@@ -100,7 +104,7 @@ Pixels are never touched or re-compressed. All metadata goes, including camera d
 
 - **Watermarks in the word choice**, such as the ones OpenAI and Anthropic put in generated text. There is no character to delete; the pattern is the wording itself.
 - **Watermarks in the pixels or sound**, such as SynthID.
-- **Style.** `--style` points at words and habits, and rewriting them is up to you. `--style-all` adds ordinary words that only stand out in large numbers. [SIGNS.md](SIGNS.md) lists every sign, where it comes from, and the ones only a reader can catch.
+- **Style.** `--style` points at words and habits and offers a plainer wording for many. Nothing is swapped unless you do it. `--style-all` adds ordinary words that only stand out in large numbers. [SIGNS.md](SIGNS.md) lists every sign, where it comes from, and the ones only a reader can catch.
 
 Those first two exist so that people can tell what was generated, and this tool does not try to defeat them. A clean report means no leftovers were found. The wording stays exactly as it was, so an AI detector will judge the text the same as before, and it does not change any duty you have to disclose AI use.
 
@@ -141,7 +145,7 @@ let (text, counts) = unmark::clean_text("Blue :contentReference[oaicite:0]{index
 
 ## Add a rule
 
-Patterns live in `rules.json`: `inline` and `lines` are removed, `style` is only pointed out. For a new word, add it to a `words` list. Add an example to `testdata/cases.json` or `testdata/signs.json`, and run:
+Patterns live in `rules.json`: `inline` and `lines` are removed, `style` is only pointed out. For a new word, add it to a `words` list, and to `swaps` if there is a plainer one (an empty swap means: leave it out). Add an example to `testdata/cases.json` or `testdata/signs.json`, and run:
 
 ```bash
 python3 scripts/check.py

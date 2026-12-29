@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { cleanBytes, cleanText, extension, findStyle, inspectText, MalformedImage } from "../src/index.ts";
+import { applySwaps, cleanBytes, cleanText, extension, findStyle, inspectText, MalformedImage } from "../src/index.ts";
 
 interface Case {
   name: string;
@@ -68,9 +68,40 @@ test("extension", () => {
 
 test("style", () => {
   for (const { in: text, hits } of JSON.parse(read("style.json").toString())) {
-    assert.deepEqual(findStyle(text).map((h) => [h.line, h.name, h.text, h.weak]), hits);
+    assert.deepEqual(findStyle(text).map((h) => [h.line, h.name, h.text, h.weak, h.swap]), hits);
     for (const hit of findStyle(text)) assert.equal(text.slice(hit.start, hit.start + hit.text.length), hit.text);
   }
+});
+
+test("accepted swaps read well", () => {
+  const all = (text: string) => applySwaps(text, findStyle(text).filter((hit) => !"“”‘’".includes(hit.text))).text;
+  const pairs = {
+    "It is a crucial test.": "It is an important test.",
+    "An intricate plan.": "A detailed plan.",
+    "It is a genuinely crucial test.": "It is an important test.",
+    "It was an honestly useful day.": "It was a useful day.",
+    "Ultimately, trees matter.": "Trees matter.",
+    "In conclusion, we plant more.": "We plant more.",
+    "Trees, ultimately, fall.": "Trees fall.",
+    "We need rain, honestly.": "We need rain.",
+    "It’s important to note that trees grow slowly.": "Trees grow slowly.",
+    "But here's the thing: it rains.": "But it rains.",
+    "In addition, they shade us.": "Also, they shade us.",
+    "Utilizing water, it serves as a mill.": "Using water, it is a mill.",
+    "The hall boasts an organ.": "The hall has an organ.",
+    "It works. Truly.": "It works.",
+    "There is plenty of room.": "There is a lot of room.",
+  };
+  for (const [before, after] of Object.entries(pairs)) assert.equal(all(before), after);
+  const text = "A crucial day. Ultimately, it rained.";
+  const { text: changed, edits } = applySwaps(text, findStyle(text));
+  let rebuilt = "";
+  let pos = 0;
+  for (const { start, end, to } of edits) {
+    rebuilt += text.slice(pos, start) + to;
+    pos = end;
+  }
+  assert.equal(rebuilt + text.slice(pos), changed);
 });
 
 test("every sign from the sources is flagged or removed", () => {

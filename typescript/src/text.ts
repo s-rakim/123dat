@@ -27,6 +27,8 @@ export interface StyleHit {
   weak: boolean;
   /** Offset in the text. */
   start: number;
+  /** A plainer wording, "" to leave the phrase out, or null when only the writer can fix it. */
+  swap: string | null;
 }
 
 interface RuleData {
@@ -66,8 +68,16 @@ const INLINE = compile(data.inline, "dgu");
 const LINES = compile(data.lines, "u");
 const STYLE = compile(data.style, "dgu");
 
-/** Why each kind of style hit is worth a look. */
-export const STYLE_NOTES: ReadonlyMap<string, string> = new Map(data.style.map((r) => [r.name, r.why]));
+/** Why each kind of style hit is worth a look, and what to do about it. */
+export const STYLE_NOTES: ReadonlyMap<string, { why: string; fix: string }> = new Map(data.style.map((r) => [r.name, r]));
+
+const SWAPS: ReadonlyMap<string, string> = new Map(Object.entries(data.swaps));
+
+function findSwap(phrase: string): string | null {
+  if (/ [A-Z]/.test(phrase)) return null; // Most likely a name or a title.
+  phrase = phrase.toLowerCase();
+  return SWAPS.get(phrase) ?? SWAPS.get(phrase.replaceAll("’", "'")) ?? null;
+}
 
 export const PROSE_EXTENSIONS: ReadonlySet<string> = new Set(data.proseExtensions);
 
@@ -365,7 +375,8 @@ export function findStyle(text: string): StyleHit[] {
     splitCode(line).forEach((piece, i) => {
       if (i % 2 === 0) {
         for (const { from, to, rule } of styleSpans(piece)) {
-          hits.push({ line: index + 1, name: rule.name, text: piece.slice(from, to), weak: rule.weak, start: start + from });
+          const phrase = piece.slice(from, to);
+          hits.push({ line: index + 1, name: rule.name, text: phrase, weak: rule.weak, start: start + from, swap: findSwap(phrase) });
         }
       }
       start += piece.length;
@@ -393,3 +404,59 @@ function styleSpans(piece: string): { from: number; to: number; rule: Rule }[] {
     return true;
   });
 }
+
+/** A change of wording: text[start, end) becomes `to`. */
+export interface Edit {
+  start: number;
+  end: number;
+  to: string;
+}
+
+/**
+ * Put the plainer wording of the given hits into the text, mending capitals,
+ * commas and "a" or "an" around them. The edits come back in reading order.
+ */
+export function applySwaps(text: string, hits: StyleHit[]): { text: string; edits: Edit[] } {
+  const edits: Edit[] = [];
+  // From the back, so that offsets stay valid and an article sees the new word after it.
+  for (const hit of hits.filter((h) => h.swap !== null).sort((a, b) => b.start - a.start)) {
+    const edit = swapEdit(text, hit);
+    text = text.slice(0, edit.start) + edit.to + text.slice(edit.end);
+    edits.unshift(edit);
+  }
+  return { text, edits };
+}
+
+function swapEdit(text: string, hit: StyleHit): Edit {
+  let start = hit.start;
+  let end = start + hit.text.length;
+  let to = hit.swap!;
+  const isCapital = /^\p{Lu}/u.test(hit.text);
+  if (!to && isCapital && /[.!?]/.test(text.charAt(end))) {
+    // The phrase was a sentence of its own, so its full stop and one space go too.
+    return { start: text[start - 1] === " " ? start - 1 : start, end: end + 1, to };
+  }
+  if (to === "" || to === "but") {
+    const pause = /[,:]/.test(text.charAt(end));
+    if (pause) end++;
+    // Between commas, or after the last comma, that comma goes as well.
+    if (!to && text.slice(start - 2, start) === ", " && (pause || /[.!?;]/.test(text.charAt(end)))) start -= 2;
+    else if (!to && text[end] === " ") end++;
+    else if (!to && text[start - 1] === " ") start--;
+  }
+  if (isCapital) {
+    if (!to) to = text.charAt(end++);
+    to = to.charAt(0).toUpperCase() + to.slice(1);
+  }
+  const article = /(?:^|[^A-Za-z])([Aa])(n?) $/.exec(text.slice(0, start));
+  const next = to || text.slice(end);
+  if (article && /^[A-Za-z]/.test(next) && !!article[2] !== startsWithVowelSound(next)) {
+    const from = start - (article[2] ? 2 : 1);
+    to = (article[2] ? "" : "n") + " " + to;
+    start = from;
+  }
+  return { start, end, to };
+}
+
+const startsWithVowelSound = (word: string) =>
+  /^(?:[aeiou]|hour|honest|honou?r|heir)/i.test(word) && !/^(?:uni|use|usu|eu|once|one(?![a-z]))/i.test(word);
