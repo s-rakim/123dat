@@ -147,7 +147,7 @@ await shot("gui-4-image");
 
 // A dropped text file switches back to text.
 await page.locator("#file").setInputFiles(path("../../testdata/demo/draft.md"));
-assert.match(await output(), /^# Trail notes/);
+await page.waitForFunction(() => document.getElementById("result").value.startsWith("# Trail notes")); // Reading a file takes a moment.
 
 // Narrow screens and dark mode.
 await page.setViewportSize({ width: 375, height: 812 });
