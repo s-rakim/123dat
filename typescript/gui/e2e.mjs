@@ -46,7 +46,11 @@ await page.getByRole("button", { name: /turn0search0/ }).click();
 assert.equal((await selected()).trim(), "turn0search0");
 
 // A phrase far down a long text is selected and scrolled into view.
-await page.locator("#source").fill("Plain words here.\n".repeat(300) + "A pivotal moment.\n" + "More plain words.\n".repeat(300));
+// Set in one step, as a paste does it. fill() would type line by line, with an update for each.
+await page.locator("#source").evaluate((area) => {
+  area.value = "Plain words here.\n".repeat(300) + "A pivotal moment.\n" + "More plain words.\n".repeat(300);
+  area.dispatchEvent(new Event("input", { bubbles: true }));
+});
 await page.getByRole("button", { name: "a pivotal moment" }).click();
 const view = await page.evaluate(() => {
   const area = document.getElementById("result");
